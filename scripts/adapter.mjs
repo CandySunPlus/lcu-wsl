@@ -1,24 +1,16 @@
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, win32 } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { ensureStore, isStore, launchCommand, selection, updateNeeded } from './store.mjs';
 
-const [action, prefix, windowsPrefix, cmd] = process.argv.slice(2);
+const [action, ...args] = process.argv.slice(2);
+const paths = args.slice(0, 4);
+const [prefix] = paths;
 const home = homedir();
 const data = join(home, '.local/share/lcu/omp-wsl');
 const releases = join(prefix, 'releases');
-const json = path => JSON.parse(readFileSync(path, 'utf8'));
-const { release } = json(join(prefix, 'current.json'));
-if (typeof release !== 'string' || !/^\d+\.\d+\.\d+-[a-f0-9]{12}$/.test(release)) {
-  throw new Error('Invalid LCU release pointer.');
-}
-const selected = join(releases, release);
-const { platform, app, sha256, app_source } = json(join(selected, 'installation.json'));
-if (platform !== 'windows' || app_source === 'store' || !/^[a-f0-9]{64}$/.test(sha256) ||
-    app !== win32.join(windowsPrefix, 'apps', sha256, 'app')) {
-  throw new Error('Expected a private Windows runtime. Run refresh-wsl-omp.sh without arguments to migrate.');
-}
 
 function prune() {
   const keep = new Set(readdirSync(releases).map(name => `windows-${name}`));
@@ -38,7 +30,7 @@ function prune() {
   }
 }
 
-async function link() {
+async function link({ release, selected }) {
   const adapter = join(data, `windows-${release}`);
   if (!existsSync(adapter)) {
     const stage = mkdtempSync(join(data, '.adapter-'));
@@ -63,15 +55,32 @@ async function link() {
   // `omp usage --json` has no session shutdown hook to close a live Windows MCP connection.
   const bridge = join(adapter, 'wsl');
   mkdirSync(join(bridge, 'adapters/pi'), { recursive: true });
+  const check = join(bridge, 'store.mjs');
+  copyFileSync(new URL('./store.mjs', import.meta.url), check);
+  // Finish any Store update before starting the MCP request timeout. Recheck under the same
+  // lock used by the manager so concurrent OMP launches only adapt a new package once.
+  const argv = ['-w', '300', join(data, '.refresh.lock'), 'node', check, ...paths];
   writeFileSync(join(bridge, 'adapters/pi/index.ts'), `import lcu from '../../../adapters/pi/index.ts';
-export default (pi, options) => process.argv[2] === 'usage' ? undefined : lcu(pi, options);
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+export default async (pi, options) => {
+  if (process.argv[2] === 'usage') return;
+  await promisify(execFile)('flock', ${JSON.stringify(argv)});
+  return lcu(pi, options);
+};
 `);
   const { configureOmp } = await import(pathToFileURL(join(adapter, 'lcu/harness_setup.mjs')));
-  const command = ['/usr/bin/env', '-C', prefix, 'WSLENV=CODEX_HOME/w', `CODEX_HOME=${windowsPrefix}\\codex-home`,
-    cmd, '/d', '/c', 'lcu.cmd', '--chrome'];
-  configureOmp(home, command, bridge, { scope: 'user', env: process.env });
+  configureOmp(home, launchCommand(paths), bridge, { scope: 'user', env: process.env });
 }
 
-if (action === 'link') await link();
-else if (action === 'prune') prune();
-else if (action !== 'validate') throw new Error('Unknown adapter action.');
+if (action === 'link') {
+  await ensureStore(paths, args[4], link);
+} else if (action === 'plan') {
+  const active = existsSync(join(prefix, 'current.json')) ? selection(prefix) : null;
+  console.log(updateNeeded(active, args[4]) ? 'build' : 'current');
+} else if (action === 'prune') {
+  if (!isStore(selection(prefix).descriptor)) throw new Error('Expected a Store installation.');
+  prune();
+} else {
+  throw new Error('Unknown adapter action.');
+}

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { matches, selection, updateNeeded, withRollback } from '../scripts/store.mjs';
 
 const script = fileURLToPath(new URL('../scripts/adapter.mjs', import.meta.url));
 const windows = 'C:\\Local App Data\\LCU-OMP-WSL';
@@ -22,7 +24,8 @@ function fixture(t) {
   mkdirSync(data, { recursive: true });
   save(join(prefix, 'current.json'), { release: current });
   const install = fields => save(join(selected, 'installation.json'), {
-    platform: 'windows', app: `${windows}\\apps\\${digest}\\app`, sha256: digest, ...fields,
+    platform: 'windows', architecture: 'x64', app_source: 'store', app: 'D:\\WindowsApps\\OpenAI.Codex',
+    package_version: '26.1209.2770.0', sha256: digest, ...fields,
   });
   install({});
   const run = () => spawnSync(process.execPath, [script, 'prune', prefix, windows], { env: { HOME: home }, encoding: 'utf8' });
@@ -48,16 +51,57 @@ test('cleanup keeps other profiles, retained releases, unrelated files and links
   for (const name of [...keep, link]) assert.ok(existsSync(join(data, name)), name);
 });
 
-test('an in-place installation, a mismatched copy or an unsafe pointer blocks cleanup', t => {
+test('a private installation, invalid digest or unsafe pointer blocks cleanup', t => {
   const { data, prefix, run, save, install } = fixture(t);
   const old = join(data, 'windows-0.15.0-333333333333');
   mkdirSync(old);
-  for (const fields of [{ app_source: 'store', app: 'D:\\WindowsApps\\Codex' }, { sha256: 'b'.repeat(64) }]) {
+  for (const fields of [{ app_source: undefined, app: `${windows}\\apps\\${digest}\\app` }, { sha256: 'invalid' }]) {
     install(fields);
-    assert.match(run().stderr, /Expected a private Windows runtime/);
+    assert.match(run().stderr, /Expected a Store installation/);
     assert.ok(existsSync(old));
   }
   save(join(prefix, 'current.json'), { release: `../${current}` });
   assert.match(run().stderr, /Invalid LCU release pointer/);
   assert.ok(existsSync(old));
+});
+
+test('Store updates and volume moves trigger adaptation, but path case changes do not', t => {
+  const { prefix } = fixture(t);
+  const { descriptor } = selection(prefix);
+  const registered = { version: descriptor.package_version, app: descriptor.app.toLowerCase() };
+  assert.equal(matches(descriptor, registered), true);
+  assert.equal(matches(descriptor, { ...registered, version: '26.1210.1.0' }), false);
+  assert.equal(matches(descriptor, { ...registered, app: 'E:\\WindowsApps\\OpenAI.Codex' }), false);
+  assert.equal(matches({ ...descriptor, app_source: undefined }, registered), false);
+});
+
+test('update skips a usable stable install, repairs a bad cache, and never downgrades', t => {
+  const { prefix } = fixture(t);
+  const active = selection(prefix);
+  const zip = join(active.selected, 'wsl.zip');
+  writeFileSync(zip, 'archive');
+  writeFileSync(`${zip}.sha256`, createHash('sha256').update('archive').digest('hex'));
+  assert.equal(updateNeeded(active, 'v0.17.0'), false);
+  assert.equal(updateNeeded(active, 'v0.17.1'), true);
+  assert.equal(updateNeeded(null, 'v0.17.0'), true);
+  assert.throws(() => updateNeeded(active, 'v0.9.9'), /downgrade/);
+  assert.throws(() => updateNeeded(active, 'v0.18.0-beta'), /stable/);
+  writeFileSync(zip, 'corrupt');
+  assert.equal(updateNeeded(active, 'v0.17.0'), true);
+});
+
+test('a failed compatibility check restores the launcher and original selection', async t => {
+  const { prefix } = fixture(t);
+  const launcher = join(prefix, 'lcu.cmd');
+  const module = join(prefix, 'windows_launcher.mjs');
+  writeFileSync(launcher, 'old launcher');
+  await assert.rejects(withRollback(prefix, async () => {
+    writeFileSync(launcher, 'new launcher');
+    writeFileSync(module, 'new module');
+    writeFileSync(join(prefix, 'current.json'), '{}');
+    throw new Error('incompatible host');
+  }), /incompatible host/);
+  assert.equal(selection(prefix).release, current);
+  assert.equal(readFileSync(launcher, 'utf8'), 'old launcher');
+  assert.equal(existsSync(module), false);
 });

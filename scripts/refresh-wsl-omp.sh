@@ -2,21 +2,21 @@
 set -euo pipefail
 
 usage() {
-  echo 'Usage: refresh-wsl-omp.sh [--link-only | --doctor | --prune]'
-  echo 'Default: build the pinned LCU, install a private Windows runtime and link this OMP profile.'
-  echo '  --link-only  Link an existing private installation without downloading or rebuilding.'
+  echo 'Usage: refresh-wsl-omp.sh [--update | --link-only | --doctor | --prune]'
+  echo 'Default: build the pinned LCU and link this OMP profile directly to the Codex Store app.'
+  echo '  --update     Check GitHub for the latest stable LCU and upgrade without pruning.'
+  echo '  --link-only  Link this profile without downloading LCU.'
   echo '  --doctor     Run the Windows readiness check.'
-  echo '  --prune      Remove all superseded releases and unreferenced WSL adapters.'
+  echo '  --prune      Remove superseded releases, private copies and unreferenced WSL adapters.'
 }
 if (( $# > 1 )); then usage >&2; exit 2; fi
 case ${1-} in
   -h|--help) usage; exit 0 ;;
-  ''|--link-only|--doctor|--prune) ;;
+  ''|--update|--link-only|--doctor|--prune) ;;
   *) usage >&2; exit 2 ;;
 esac
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-# WSL can have appendWindowsPath=false. Do not require the Windows PATH in that case.
 system32=/mnt/c/Windows/System32
 powershell=$(command -v powershell.exe || echo "$system32/WindowsPowerShell/v1.0/powershell.exe")
 cmd=$(command -v cmd.exe || echo "$system32/cmd.exe")
@@ -32,18 +32,19 @@ mkdir -p -m 700 -- "$data"
 exec 9>"$data/.refresh.lock"
 flock -n 9 || { echo 'Another WSL refresh is running.' >&2; exit 1; }
 
+paths=("$prefix" "$win_prefix" "$cmd" "$powershell")
+manage() { node "$here/adapter.mjs" "$1" "${paths[@]}" "${@:2}"; }
 lcu() (
   cd -- "$prefix"
   WSLENV=CODEX_HOME/w CODEX_HOME="$win_prefix\\codex-home" "$cmd" /d /c lcu.cmd "$@"
 )
-manage() { node "$here/adapter.mjs" "$1" "$prefix" "$win_prefix" "$cmd"; }
 
-if [[ ${1-} == --doctor ]]; then
-  lcu doctor --non-interactive
-  exit
-fi
-if [[ ${1-} == --prune ]]; then
-  manage validate
+if [[ ${1-} == --doctor || ${1-} == --prune ]]; then
+  node "$here/store.mjs" "${paths[@]}"
+  if [[ $1 == --doctor ]]; then
+    lcu doctor --non-interactive
+    exit
+  fi
   pswin -Command '
     $ErrorActionPreference = "Stop"
     $root = (Join-Path $env:LOCALAPPDATA "LCU-OMP-WSL") + "\"
@@ -57,25 +58,27 @@ if [[ ${1-} == --prune ]]; then
 fi
 
 command -v omp >/dev/null || { echo 'Install Oh My Pi in WSL first.' >&2; exit 1; }
-if (( $# == 0 )); then
-  # Only the archive crosses to Windows. Extract on NTFS, outside the installation prefix.
+mode=${1-}
+tag=''
+if [[ $mode == --update ]]; then
+  command -v gh >/dev/null || { echo 'Install GitHub CLI (gh) for --update.' >&2; exit 1; }
+  tag=$(gh release view --repo amontlabs/lcu --json tagName --jq .tagName)
+  plan=$(manage plan "$tag")
+  if [[ $plan == current ]]; then
+    echo "LCU $tag is already current. Checking Store registration."
+    mode=--link-only
+  else
+    echo "Installing stable LCU $tag."
+  fi
+fi
+if [[ $mode == --link-only ]]; then
+  manage link
+else
   win_temp=$(winpath '$env:TEMP')
   stage=$(mktemp -d "$(wslpath -u "$win_temp")/lcu-omp.XXXXXXXX")
-  cleanup() {
-    # Delete the thousands of extracted files natively rather than crossing DrvFS for each file.
-    WSLENV=LCU_STAGE/w LCU_STAGE="$(wslpath -w "$stage")" pswin -Command 'Remove-Item -LiteralPath $env:LCU_STAGE -Recurse -Force'
-  }
-  trap cleanup EXIT
-  bash "$here/build-windows.sh" "$stage"
-  (
-    cd -- "$stage"
-    "$system32/tar.exe" -xf lcu-*-windows-x64.zip
-    cd -- lcu-*-windows-x64
-    pswin -ExecutionPolicy Bypass -File "$(wslpath -w "$PWD/scripts/install.ps1")" --runtime-only --prefix "$win_prefix"
-  )
+  trap 'rm -rf -- "$stage"' EXIT
+  bash "$here/build-windows.sh" "$stage" "$tag"
+  manage link "$stage"/lcu-*-windows-x64.zip
 fi
-
-manage validate
 lcu --version
-manage link
 echo "Linked LCU with Chrome for OMP profile ${OMP_PROFILE:-default}. Restart OMP."
