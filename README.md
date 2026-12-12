@@ -1,5 +1,7 @@
 # LCU for Oh My Pi on WSL
 
+English | [简体中文](README.zh-CN.md)
+
 Run [LCU](https://github.com/amontlabs/lcu) on Windows and expose its computer-use tools to Oh My Pi (OMP) inside WSL. This repository manages installation and profile links only. It does not ship LCU, Codex or a separate MCP implementation.
 
 ## Install or update
@@ -14,7 +16,7 @@ cd lcu-wsl-omp
 ./scripts/refresh-wsl-omp.sh
 ```
 
-LCU runs the registered Store app **in place**. Windows must allow its bundled Node to run. LCU keeps the host, inventory and a small installer ZIP with its checksum. It does not copy the entire Codex app.
+LCU uses Codex directly from the Microsoft Store installation. Windows must allow the bundled Node executable to run. LCU caches its installer ZIP and checksum for offline updates to the host.
 
 ### Verify the installation
 
@@ -32,7 +34,7 @@ Chrome mode is enabled. Install and authorize the official Chrome extension sepa
 | --- | --- |
 | Microsoft Store updated Codex | [Start OMP normally](#after-a-codex-store-update). |
 | LCU published a new release | [Run `--update`](#update-lcu). |
-| This repository changed, or you still use a private Codex copy | [Update the manager](#update-the-manager-or-migrate-a-private-copy). |
+| This repository changed | [Update the manager](#update-the-manager). |
 
 ### After a Codex Store update
 
@@ -48,19 +50,17 @@ Install and authenticate the [GitHub CLI](https://cli.github.com/) in WSL. Close
 ./scripts/refresh-wsl-omp.sh --update
 ```
 
-`--update` selects the latest stable upstream release and refuses downgrades. If the installed version is current and its Store installer cache is valid, it skips the build and refreshes the profile link. Otherwise it builds LCU, runs the Windows checks and verifies both MCP tools. Restart OMP and [verify the installation](#verify-the-installation).
+`--update` selects the latest stable upstream release and refuses downgrades. If LCU is current and its cached ZIP is valid, the manager skips the build and refreshes the profile link. Otherwise it builds LCU, runs the Windows checks and verifies both MCP tools. Restart OMP and [verify the installation](#verify-the-installation).
 
 If validation fails, the manager restores the previous launcher and release selection. It cannot recover an old Store package that Windows removed. If the Store app is missing, reinstall it first. If the host layout is incompatible, a newer LCU release may be required.
 
-### Update the manager or migrate a private copy
+### Update the manager
 
 From the repository directory on `main`, pull the scripts and [update LCU](#update-lcu) in one step:
 
 ```sh
 git pull --ff-only && ./scripts/refresh-wsl-omp.sh --update
 ```
-
-This switches a private installation to the Store app even if the LCU version has not changed. The old copy stays on disk until you [verify the installation](#verify-the-installation) and [run `--prune`](#manage-profiles-and-disk-space).
 
 ## Manage profiles and disk space
 
@@ -77,7 +77,7 @@ OMP_PROFILE=work ./scripts/refresh-wsl-omp.sh --link-only
 
 Profiles share the Windows runtime and `%LOCALAPPDATA%\LCU-OMP-WSL\codex-home`. Each has its own plugin link. Re-link other profiles after an LCU upgrade to use the matching adapter.
 
-Cleanup is explicit: `--prune` keeps the current Windows release and removes obsolete private copies. It skips WSL adapters still referenced by any profile in `~/.local/share/lcu/omp`. It does not remove the Store app, Codex home or browser data.
+Older LCU releases stay on disk until you run `--prune`. It keeps the current Windows release and any WSL adapters still referenced by profiles in `~/.local/share/lcu/omp`. It leaves the Store app, Codex home and browser data untouched.
 
 ## Source builds
 
