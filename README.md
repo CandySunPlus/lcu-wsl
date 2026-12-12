@@ -6,7 +6,7 @@ Run [LCU](https://github.com/amontlabs/lcu) on Windows and expose its computer-u
 
 Use Windows 11 x64 with the official `OpenAI.Codex` Store app installed for your account. In WSL, enable Windows interop, mount the system drive at `/mnt/c`, and install OMP, Git, Python 3.12+, Node 22.15+, npm, `tar`, `flock` and `sha256sum`. The build needs access to GitHub and npm. Windows support is experimental upstream.
 
-Close other sessions using LCU, then run as your normal WSL user:
+For a **first install**, close other sessions using LCU and run these commands as your normal WSL user. The script without arguments always builds the pinned LCU release. For an existing installation, [use `--update` instead](#update-lcu).
 
 ```sh
 git clone https://github.com/CandySunPlus/lcu-wsl-omp.git
@@ -14,17 +14,53 @@ cd lcu-wsl-omp
 ./scripts/refresh-wsl-omp.sh
 ```
 
-The installer uses the registered Windows Store app **in place**. Windows must allow its bundled Node to run. LCU keeps the thin installer ZIP, its checksum, the host and inventory, not a second copy of Codex. After migrating from a private installation, verify the new release before using `--prune` to reclaim the old copy.
+LCU runs the registered Store app **in place**. Windows must allow its bundled Node to run. LCU keeps the host, inventory and a small installer ZIP with its checksum. It does not copy the entire Codex app.
 
-Restart OMP. `omp render-system --tool js --tool js_reset` should list both tools. Chrome mode is enabled; install and authorize the official Chrome extension separately. The manager neither changes browser permissions nor grants app approvals.
+### Verify the installation
 
-## Two kinds of update
+Restart OMP and check that both `js` and `js_reset` appear:
 
-- **Codex Store updates:** No command needed. Before OMP connects to LCU, the bridge checks the registered package version and actual volume path. If either changed, it verifies the cached ZIP and adapts the Windows host locally before starting MCP. Concurrent launches share a lock. The first launch after a Store update can take longer. No GitHub or npm access is needed for this step.
-- **LCU releases:** Run `./scripts/refresh-wsl-omp.sh --update` with an authenticated GitHub CLI (`gh`). It selects the latest stable upstream release, skips rebuilding a current, intact installation, and refuses downgrades. A new build must pass the Windows tests, installer validation and a real MCP tool handshake. Previous releases stay until explicitly pruned.
-- **This manager:** Run `git pull --ff-only` in this checkout and then `./scripts/refresh-wsl-omp.sh --update` to refresh the OMP link too.
+```sh
+omp render-system --tool js --tool js_reset
+```
 
-If the Store app is missing or incompatible, the bridge reports the error rather than silently copying Codex. A failed upgrade restores the prior launcher and release selection, but cannot restore an old Store package removed by Windows. Try `--update` for a newer compatible LCU. Start through OMP or this manager, not the generated version-specific `lcu.cmd`.
+Chrome mode is enabled. Install and authorize the official Chrome extension separately. The manager does not change browser permissions or grant app approvals.
+
+## Updates
+
+| What changed? | What to do |
+| --- | --- |
+| Microsoft Store updated Codex | [Start OMP normally](#after-a-codex-store-update). |
+| LCU published a new release | [Run `--update`](#update-lcu). |
+| This repository changed, or you still use a private Codex copy | [Update the manager](#update-the-manager-or-migrate-a-private-copy). |
+
+### After a Codex Store update
+
+On startup, OMP checks the registered Codex version and actual installation path before connecting to LCU. If either changed, the bridge verifies the cached ZIP and rebuilds the host locally. It does not contact GitHub or npm. The first launch may take longer. Concurrent launches share a lock so only one rebuild runs.
+
+Start through OMP or this manager. Running the generated `lcu.cmd` directly bypasses the check. `omp usage --json` skips the check and does not open a Computer Use session.
+
+### Update LCU
+
+Install and authenticate the [GitHub CLI](https://cli.github.com/) in WSL. Close active LCU sessions, then run this from the repository directory:
+
+```sh
+./scripts/refresh-wsl-omp.sh --update
+```
+
+`--update` selects the latest stable upstream release and refuses downgrades. If the installed version is current and its Store installer cache is valid, it skips the build and refreshes the profile link. Otherwise it builds LCU, runs the Windows checks and verifies both MCP tools. Restart OMP and [verify the installation](#verify-the-installation).
+
+If validation fails, the manager restores the previous launcher and release selection. It cannot recover an old Store package that Windows removed. If the Store app is missing, reinstall it first. If the host layout is incompatible, a newer LCU release may be required.
+
+### Update the manager or migrate a private copy
+
+From the repository directory on `main`, pull the scripts and [update LCU](#update-lcu) in one step:
+
+```sh
+git pull --ff-only && ./scripts/refresh-wsl-omp.sh --update
+```
+
+This switches a private installation to the Store app even if the LCU version has not changed. The old copy stays on disk until you [verify the installation](#verify-the-installation) and [run `--prune`](#manage-profiles-and-disk-space).
 
 ## Manage profiles and disk space
 
@@ -39,7 +75,7 @@ OMP_PROFILE=work ./scripts/refresh-wsl-omp.sh --link-only
 ./scripts/refresh-wsl-omp.sh --prune
 ```
 
-Profiles share the Windows runtime and `%LOCALAPPDATA%\LCU-OMP-WSL\codex-home`. Each has its own plugin link. Re-link other profiles after an LCU upgrade to use the matching adapter. Quota checks (`omp usage --json`) skip the Store check and do not open a Computer Use session.
+Profiles share the Windows runtime and `%LOCALAPPDATA%\LCU-OMP-WSL\codex-home`. Each has its own plugin link. Re-link other profiles after an LCU upgrade to use the matching adapter.
 
 Cleanup is explicit: `--prune` keeps the current Windows release and removes obsolete private copies. It skips WSL adapters still referenced by any profile in `~/.local/share/lcu/omp`. It does not remove the Store app, Codex home or browser data.
 
