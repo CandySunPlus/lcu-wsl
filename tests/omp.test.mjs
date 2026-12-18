@@ -12,7 +12,7 @@ const release = 'windows-0.17.2-0123456789ab';
 function fixture(t) {
   const home = mkdtempSync(join(tmpdir(), 'lcu omp '));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const data = join(home, '.local/share/lcu/omp-wsl');
+  const data = join(home, '.local/share/lcu/wsl');
   const command = [join(data, 'bin/lcu-wsl'), 'host', '--chrome'];
   return { home, data, command, adapter: join(data, release) };
 }

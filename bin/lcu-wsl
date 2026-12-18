@@ -42,10 +42,19 @@ esac
 
 root=$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")
 here=$root/scripts
-data=$HOME/.local/share/lcu/omp-wsl
+base=$HOME/.local/share/lcu
+data=$base/wsl
+if [[ -e $base/omp-wsl || -L $base/omp-wsl ]]; then
+  [[ ! -L $base/omp-wsl && ! -e $data && ! -L $data ]] || fail 'Conflicting or redirected WSL installation. Refusing to merge.'
+  data=$base/omp-wsl
+fi
+[[ ! -L $data && ! -L $data/.refresh.lock ]] || fail 'Refusing a redirected WSL installation or lock.'
 mkdir -p -m 700 -- "$data"
-exec 9>"$data/.refresh.lock"
+exec 9>>"$data/.refresh.lock"
 flock -w 300 9 || fail 'Timed out waiting for another WSL refresh.'
+if [[ -d $base/omp-wsl && $action != update && $action != status ]]; then
+  fail 'Old WSL layout detected. Run ./bin/lcu-wsl update from the checkout first.'
+fi
 if [[ $action == unlink ]]; then
   exec node "$here/adapter.mjs" "$action" "$agent"
 fi
@@ -55,9 +64,18 @@ powershell=$(command -v powershell.exe || echo "$system32/WindowsPowerShell/v1.0
 cmd=$(command -v cmd.exe || echo "$system32/cmd.exe")
 pswin() { "$powershell" -NoProfile -NonInteractive "$@" </dev/null; }
 winpath() { pswin -Command "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Write($1)"; }
-if ! win_prefix=$(winpath '(Join-Path $env:LOCALAPPDATA "LCU-OMP-WSL")') || ! prefix=$(wslpath -u "$win_prefix"); then
+if ! win_prefix=$(winpath '(Join-Path $env:LOCALAPPDATA "LCU-WSL")') || ! prefix=$(wslpath -u "$win_prefix"); then
   [[ $action == status ]] || fail 'Cannot resolve the Windows LCU directory. Check WSL interop.'
   prefix=''
+fi
+old_prefix=${prefix%/*}/LCU-OMP-WSL
+if [[ -n $prefix && ( -e $old_prefix || -L $old_prefix ) ]]; then
+  [[ ! -L $old_prefix && ! -e $prefix && ! -L $prefix ]] || fail 'Conflicting or redirected Windows installation. Refusing to merge.'
+  if [[ $action == status ]]; then
+    prefix=$old_prefix
+  elif [[ $action != update ]]; then
+    fail 'Old Windows layout detected. Run ./bin/lcu-wsl update from the checkout first.'
+  fi
 fi
 if [[ $action == status ]]; then
   exec node "$here/adapter.mjs" status "$prefix"
@@ -71,6 +89,19 @@ lcu() {
   cd -- "$prefix"
   export WSLENV=CODEX_HOME/w CODEX_HOME="$win_prefix\\codex-home"
   exec "$cmd" /d /c lcu.cmd "$@"
+}
+
+require_idle() {
+  pswin -Command '
+    $ErrorActionPreference = "Stop"
+    $roots = @("LCU-WSL", "LCU-OMP-WSL") | ForEach-Object { (Join-Path $env:LOCALAPPDATA $_) + "\" }
+    $processes = Get-CimInstance Win32_Process
+    foreach ($root in $roots) {
+      $active = $processes | Where-Object {
+        $_.ProcessId -ne $PID -and (("$($_.ExecutablePath) $($_.CommandLine)").IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0)
+      }
+      if ($active) { throw "Close active LCU sessions before migration or pruning." }
+    }'
 }
 
 case $action in
@@ -90,13 +121,7 @@ case $action in
     lcu doctor --non-interactive ;;
   prune)
     manage host
-    pswin -Command '
-      $ErrorActionPreference = "Stop"
-      $root = (Join-Path $env:LOCALAPPDATA "LCU-OMP-WSL") + "\"
-      $active = Get-CimInstance Win32_Process | Where-Object {
-        $_.ProcessId -ne $PID -and ($_.ExecutablePath -like "$root*" -or $_.CommandLine -like "*$root*")
-      }
-      if ($active) { throw "Close active LCU sessions before pruning." }'
+    require_idle
     (lcu prune --keep 1 --yes)
     manage prune ;;
   setup) manage setup "$agent" ;;
@@ -107,6 +132,7 @@ case $action in
       tag=$(gh release view --repo amontlabs/lcu --json tagName --jq .tagName)
       plan=$(manage plan "$tag" "${2-}")
       if [[ $plan == current ]]; then
+        if [[ -d $base/omp-wsl || -d $old_prefix ]]; then require_idle; fi
         manage update
         lcu --version
       fi
@@ -115,6 +141,7 @@ case $action in
     stage=$(mktemp -d "$(wslpath -u "$win_temp")/lcu-wsl.XXXXXXXX")
     trap 'rm -rf -- "$stage"' EXIT
     bash "$here/build-windows.sh" "$stage" "$tag"
+    if [[ -d $base/omp-wsl || -d $old_prefix ]]; then require_idle; fi
     manage "$action" "$stage"/lcu-*-windows-x64.zip
     (lcu --version) ;;
 esac

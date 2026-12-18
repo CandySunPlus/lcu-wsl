@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { fingerprint } from '../scripts/build.mjs';
+import patches from '../scripts/patches.json' with { type: 'json' };
 
 const cli = resolve(import.meta.dirname, '../bin/lcu-wsl');
 const upstream = process.env.LCU_UPSTREAM;
@@ -24,7 +27,7 @@ function fixture(t) {
   const prefix = join(home, 'Windows prefix');
   const release = '0.17.2-0123456789ab';
   const selected = join(prefix, 'releases', release);
-  const data = join(home, '.local/share/lcu/omp-wsl');
+  const data = join(home, '.local/share/lcu/wsl');
   const adapter = join(data, `windows-${release}`);
   mkdirSync(selected, { recursive: true });
   mkdirSync(adapter, { recursive: true });
@@ -120,4 +123,65 @@ test('update migrates owned pins once, preserves unlink and rejects an incomplet
   assert.equal(existsSync(work), false);
   assert.equal(load(mcp).mcpServers.lcu, undefined);
   assert.ok(existsSync(other));
+});
+
+test('update relocates a Store installation and re-registers existing stable OMP and agy paths', { skip: !upstream }, async t => {
+  const { home, env, run, prefix, release, data, load, save } = fixture(t);
+  const harness = await import(resolve(upstream, 'lcu/harness_setup.mjs'));
+  const { prepare } = await import('../scripts/omp.mjs');
+  const old = join(data, '../omp-wsl');
+  const windows = join(home, 'LCU-OMP-WSL');
+  renameSync(data, old);
+  renameSync(prefix, windows);
+  writeFileSync(join(windows, '.lcu-install'), '');
+  mkdirSync(join(windows, 'codex-home'));
+  writeFileSync(join(windows, 'codex-home/state'), 'preserve');
+  symlinkSync(resolve(upstream, 'adapters'), join(windows, 'releases', release, 'adapters'));
+  symlinkSync(`windows-${release}`, join(old, 'current'));
+  mkdirSync(join(old, 'bin'));
+  writeFileSync(join(old, 'bin/lcu-wsl'), 'old');
+  const command = [join(old, 'bin/lcu-wsl'), 'host', '--chrome'];
+  prepare(join(old, 'current'));
+  harness.configureOmp(home, command, join(old, 'current/bridge'), { scope: 'user', env });
+  harness.configureAntigravity(home, command, process.execPath, join(old, 'current'));
+  const zip = join(windows, 'releases', release, 'wsl.zip');
+  const tag = 'v0.17.2';
+  const sha256 = createHash('sha256').update('archive').digest('hex');
+  writeFileSync(zip, 'archive');
+  writeFileSync(`${zip}.sha256`, sha256);
+  save(`${zip}.build.json`, { repo: 'amontlabs/lcu', tag, sha256, commit: 'a'.repeat(40),
+    fingerprint: fingerprint(tag), patches: patches.map(p => ({ ...p, result: 'applied' })) });
+  writeFileSync(join(home, 'gh'), `#!/bin/bash\necho ${tag}\n`, { mode: 0o700 });
+  writeFileSync(join(home, 'powershell.exe'), String.raw`#!/bin/bash
+case "$*" in
+  *Get-CimInstance*) [[ ! -e "$HOME/busy" ]] ;;
+  *Get-AppxPackage*) cat "$HOME/store" ;;
+  *LCU-WSL*) printf 'C:\\LCU-WSL' ;;
+  *) exit 1 ;;
+esac`);
+  writeFileSync(join(home, 'wslpath'), '#!/bin/bash\necho "$HOME/LCU-WSL"\n');
+  writeFileSync(join(home, 'cmd.exe'), String.raw`#!/bin/bash
+set -eu
+[[ $PWD == "$HOME/LCU-WSL" && $CODEX_HOME == 'C:\LCU-WSL\codex-home' ]]
+if [[ $4 == --version ]]; then echo "$PWD"; exit; fi
+echo "$*" >> "$HOME/launches"
+exec node "$HOME/fixture.mjs"`);
+  const update = () => run('update');
+  writeFileSync(join(home, 'busy'), '');
+  assert.throws(update);
+  assert.ok(existsSync(old) && existsSync(windows));
+  rmSync(join(home, 'busy'));
+  assert.ok(update().includes(join(home, 'LCU-WSL')));
+  assert.equal(existsSync(old), false);
+  assert.equal(existsSync(windows), false);
+  assert.equal(readFileSync(join(home, 'LCU-WSL/codex-home/state'), 'utf8'), 'preserve');
+  const server = load(join(home, '.gemini/config/mcp_config.json')).mcpServers.lcu;
+  assert.equal(server.args[0], join(data, 'current/adapters/antigravity.mjs'));
+  assert.equal(server.args[1], join(data, 'bin/lcu-wsl'));
+  const plugin = JSON.parse(execFileSync('omp', ['plugin', 'list', '--json'], { cwd: home, env })).npm.find(item => item.name === 'lcu-computer-use');
+  const wrapper = readFileSync(join(plugin.path, 'index.ts'), 'utf8');
+  assert.ok(wrapper.includes('../../wsl/current/bridge'));
+  assert.ok(wrapper.includes(server.args[1]));
+  update();
+  assert.equal(readFileSync(join(home, 'launches'), 'utf8').trim(), '/d /c lcu.cmd --chrome');
 });

@@ -12,12 +12,16 @@ Use Windows 11 x64 with the official `OpenAI.Codex` Store app installed for your
 git clone https://github.com/CandySunPlus/lcu-wsl.git
 cd lcu-wsl
 ./bin/lcu-wsl install
-export PATH="$HOME/.local/share/lcu/omp-wsl/bin:$PATH"
+export PATH="$HOME/.local/share/lcu/wsl/bin:$PATH"
 ```
 
 Run as your normal WSL account. `install` builds the pinned release without registering any agent. Keep the PATH line in your shell profile or use `./bin/lcu-wsl` from the checkout. The installed command and Node must be executable in your client's environment.
 
-**Migrating from lcu-wsl-omp?** Run `./bin/lcu-wsl update` instead of `install`. It migrates recognized links for the current OMP profile and agy, even without a rebuild. Use `setup` only for new clients. The bridge keeps `%LOCALAPPDATA%\LCU-OMP-WSL` and its isolated `codex-home`.
+### Upgrade an existing installation
+
+Close all LCU sessions. From the updated checkout, run `./bin/lcu-wsl update` instead of `install`. It moves `~/.local/share/lcu/omp-wsl` to `~/.local/share/lcu/wsl` and `%LOCALAPPDATA%\LCU-OMP-WSL` to `%LOCALAPPDATA%\LCU-WSL`, including the isolated `codex-home`, cached ZIP and releases. No Store app or browser permissions are changed. If both names exist on either side, the command stops rather than merging them.
+
+The current OMP profile and agy are relinked automatically when their registrations match the old managed entries. Before restarting other OMP profiles, run `OMP_PROFILE=work ./bin/lcu-wsl update` once per profile. Replace the old PATH entry with the one above. For externally managed MCP settings, use `./bin/lcu-wsl setup --agent mcp` to get the new absolute command and keep your existing arguments.
 
 ## Connect clients
 

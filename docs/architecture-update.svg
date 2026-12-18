@@ -53,9 +53,9 @@
 <text x="340" y="380">恢复旧启动器与选择</text><text x="644" y="476" style="fill:#bf4520">原子切换 CURRENT</text>
 <text x="940" y="532">检查并迁移受管旧入口</text><text x="940" y="584">已注册或跳过</text>
 <g class="actor"><rect x="84" y="24" width="216" height="64" rx="6"/><rect x="384" y="24" width="216" height="64" rx="6"/><rect x="684" y="24" width="216" height="64" rx="6"/><rect x="984" y="24" width="216" height="64" rx="6"/></g>
-<text x="192" y="52">Windows 安装器</text><text class="tech" x="192" y="72">current.json</text>
+<text x="192" y="52">Windows 安装器</text><text class="tech" x="192" y="72">LCU-WSL\current.json</text>
 <text x="492" y="52">更新管理器</text><text class="tech" x="492" y="72">lcu-wsl update</text>
-<text x="792" y="52">WSL 适配层</text><text class="tech" x="792" y="72">js + js_reset / current</text>
+<text x="792" y="52">WSL 适配层</text><text class="tech" x="792" y="72">lcu/wsl/current</text>
 <text x="1092" y="52">上游注册工具</text><text class="tech" x="1092" y="72">OMP / agy</text>
 <path d="M32 652H1248" stroke="#bfc0c0"/>
 <path d="M56 684H100" class="route" marker-end="url(#architecture-update-seq)"/><text class="legend" x="116" y="688">调用</text>

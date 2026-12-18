@@ -6,13 +6,15 @@ import { pathToFileURL } from 'node:url';
 import * as agy from './agy.mjs';
 import * as omp from './omp.mjs';
 import { buildInfo, fingerprint } from './build.mjs';
+import { legacyPaths, migrate, previousData } from './layout.mjs';
 import { checkTools, ensureStore, isStore, launchCommand, selection, updateNeeded } from './store.mjs';
 
 const [action, ...args] = process.argv.slice(2);
 const paths = args.slice(0, 4);
 const [prefix] = paths;
 const home = homedir();
-const data = join(home, '.local/share/lcu/omp-wsl');
+const root = join(home, '.local/share/lcu/wsl');
+const data = action === 'status' && existsSync(previousData(root)) ? previousData(root) : root;
 const launcher = join(data, 'bin/lcu-wsl');
 const ctx = { home, data, command: [launcher, 'host', '--chrome'] };
 const agents = { omp, agy };
@@ -59,7 +61,7 @@ function publishManager() {
   const stage = mkdtempSync(join(data, '.manager-'));
   try {
     for (const dir of ['scripts', 'bin']) mkdirSync(join(data, dir), { recursive: true });
-    for (const file of ['build-windows.sh', 'patches.json', 'build.mjs', 'store.mjs', 'omp.mjs', 'agy.mjs', 'mcp.mjs', 'adapter.mjs', 'lcu-wsl']) {
+    for (const file of ['build-windows.sh', 'patches.json', 'build.mjs', 'layout.mjs', 'store.mjs', 'omp.mjs', 'agy.mjs', 'mcp.mjs', 'adapter.mjs', 'lcu-wsl']) {
       const name = join(file === 'lcu-wsl' ? 'bin' : 'scripts', file);
       copyFileSync(join(root, name), join(stage, file));
       renameSync(join(stage, file), join(data, name));
@@ -148,7 +150,9 @@ if (action === 'status') {
 } else if (action === 'unlink') {
   await agents[args[0]].unlink(ctx);
 } else if (action === 'plan') {
-  const active = existsSync(join(prefix, 'current.json')) ? selection(prefix) : null;
+  const [oldPrefix] = legacyPaths(paths);
+  const installed = existsSync(oldPrefix) ? oldPrefix : prefix;
+  const active = existsSync(join(installed, 'current.json')) ? selection(installed) : null;
   console.log(updateNeeded(active, args[4], args[5] === '--rebuild') ? 'build' : 'current');
 } else if (action === 'prune') {
   if (!isStore(selection(prefix).descriptor)) throw new Error('Expected a Store installation.');
@@ -159,8 +163,14 @@ if (action === 'status') {
   });
   if (action === 'prepare') console.log(JSON.stringify(launchCommand(paths, args[4] === '--chrome')));
 } else if (['setup', 'install', 'update', 'cache', 'doctor'].includes(action)) {
-  ctx.legacyCommand = launchCommand(paths);
-  await ensureStore(paths, ['install', 'update'].includes(action) ? args[4] : undefined, configure);
+  ctx.legacyCommand = launchCommand(legacyPaths(paths));
+  const bundle = ['install', 'update'].includes(action) ? args[4] : undefined;
+  const publish = moved => ensureStore(paths, bundle, async active => {
+    if (moved && !bundle) await checkTools(active.selected, launchCommand(paths), prefix);
+    await configure(active);
+  });
+  if (action === 'update') await migrate(data, paths, publish);
+  else await publish();
   // Upstream rolls back each registration separately. Never undo a published
   // runtime under another client if migration fails; update can retry that link.
   if (action === 'update') {

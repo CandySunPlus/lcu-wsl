@@ -1,24 +1,25 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { matches, selection, updateNeeded, withRollback } from '../scripts/store.mjs';
 import { applyPatches, fingerprint } from '../scripts/build.mjs';
+import { migrate, previousData } from '../scripts/layout.mjs';
 import patches from '../scripts/patches.json' with { type: 'json' };
 
 const script = fileURLToPath(new URL('../scripts/adapter.mjs', import.meta.url));
-const windows = 'C:\\Local App Data\\LCU-OMP-WSL';
+const windows = 'C:\\Local App Data\\LCU-WSL';
 const current = '0.17.0-123456789abc';
 const digest = 'a'.repeat(64);
 
 function fixture(t) {
   const home = mkdtempSync(join(tmpdir(), 'lcu-wsl-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const data = join(home, '.local/share/lcu/omp-wsl');
+  const data = join(home, '.local/share/lcu/wsl');
   const prefix = join(home, 'Windows prefix');
   const selected = join(prefix, 'releases', current);
   const save = (path, object) => writeFileSync(path, JSON.stringify(object));
@@ -136,6 +137,37 @@ test('a fix already provided by upstream skips its fork fetch even without a git
   const patch = { repo: 'example/lcu', commit: 'd'.repeat(40), contains: { 'lcu/file.mjs': 'fixed = true' } };
   assert.equal(applyPatches(prefix, [patch])[0].result, 'included');
   assert.throws(() => applyPatches(prefix, [{ ...patch, commit: 'main' }]), /Invalid patch/);
+});
+
+test('layout migration refuses conflicts, restores both names on failure and preserves the isolated home', async t => {
+  const { data, prefix } = fixture(t);
+  const old = previousData(data);
+  const target = join(prefix, '../LCU-WSL');
+  const source = join(prefix, '../LCU-OMP-WSL');
+  const paths = [target, windows];
+  mkdirSync(join(old, 'bin'), { recursive: true });
+  writeFileSync(join(old, 'bin/lcu-wsl'), 'launcher');
+  await assert.rejects(migrate(data, paths, assert.fail), /Refusing to merge/);
+  rmSync(data, { recursive: true });
+  symlinkSync(prefix, source);
+  await assert.rejects(migrate(data, paths, assert.fail), /redirected/);
+  rmSync(source);
+  renameSync(prefix, source);
+  await assert.rejects(migrate(data, paths, assert.fail), /managed Store/);
+  writeFileSync(join(source, '.lcu-install'), '');
+  mkdirSync(join(source, 'codex-home'));
+  writeFileSync(join(source, 'codex-home/data'), 'preserved');
+  mkdirSync(target);
+  await assert.rejects(migrate(data, paths, assert.fail), /Refusing to merge/);
+  rmSync(target, { recursive: true });
+  await assert.rejects(migrate(data, paths, () => {
+    assert.equal(readFileSync(join(target, 'codex-home/data'), 'utf8'), 'preserved');
+    assert.equal(readFileSync(join(data, 'bin/lcu-wsl'), 'utf8'), 'launcher');
+    throw new Error('failed handshake');
+  }), /failed handshake/);
+  assert.equal(readFileSync(join(source, 'codex-home/data'), 'utf8'), 'preserved');
+  assert.ok(existsSync(old));
+  assert.ok(!existsSync(target) && !existsSync(data));
 });
 
 test('a failed compatibility check restores the launcher and original selection', async t => {

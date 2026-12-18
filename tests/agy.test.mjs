@@ -19,7 +19,7 @@ function fixture(t) {
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const root = join(home, '.gemini/config');
   mkdirSync(root, { recursive: true });
-  const data = join(home, '.local/share/lcu/omp-wsl');
+  const data = join(home, '.local/share/lcu/wsl');
   const command = [join(data, 'bin/lcu-wsl'), 'host', '--chrome'];
   const mcp = join(root, 'mcp_config.json');
   const hooks = join(root, 'hooks.json');

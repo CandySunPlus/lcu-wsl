@@ -1,6 +1,7 @@
 import { lstatSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { previousData } from './layout.mjs';
 
 const node = realpathSync(process.execPath);
 const events = { SessionStart: 10, PreInvocation: 30, Stop: 60 };
@@ -40,6 +41,11 @@ function inspect({ home, data, command }) {
   const server = servers?.lcu;
   const relay = server?.args?.[0];
   const folder = typeof relay === 'string' && basename(dirname(dirname(relay)));
+  const legacy = typeof relay === 'string' && relay.startsWith(`${previousData(data)}/`);
+  if (legacy) {
+    data = previousData(data);
+    command = [join(data, 'bin/lcu-wsl'), ...command.slice(1)];
+  }
   const executable = server?.command ?? node;
   // Node may have moved since setup (for example after an nvm upgrade).
   if (server !== undefined && (!release.test(folder) || relay !== join(data, folder, 'adapters/antigravity.mjs') ||
@@ -76,7 +82,7 @@ function inspect({ home, data, command }) {
   }
   if (changed && !Object.keys(entry).length) delete hooks.config.lcu;
   if (server) delete servers.lcu;
-  return { linked, folder, mcp: server && mcp, hooks: changed && hooks };
+  return { linked, folder, legacy, mcp: server && mcp, hooks: changed && hooks };
 }
 
 function owned(ctx) {
@@ -95,8 +101,8 @@ export function status(ctx) {
 }
 
 export function needsMigration(ctx) {
-  const { linked, folder } = inspect(ctx);
-  return linked && folder !== 'current';
+  const { linked, folder, legacy } = inspect(ctx);
+  return linked && (legacy || folder !== 'current');
 }
 
 export function referenced({ home }) {

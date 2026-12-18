@@ -24,13 +24,14 @@ function registration({ home, data, command, legacyCommand }) {
   const marker = join(dir, '.lcu-generated.json');
   if (!existsSync(marker) || JSON.parse(readFileSync(marker, 'utf8')).harness !== 'omp') return 'foreign';
   const wrapper = readFileSync(join(dir, 'index.ts'), 'utf8');
-  const match = wrapper.match(/^import lcu from "\.\.\/\.\.\/omp-wsl\/(current|windows-\d+\.\d+\.\d+-[a-f0-9]{12})\/(wsl|bridge)\/adapters\/pi\/index\.ts";\n/);
+  const match = wrapper.match(/^import lcu from "\.\.\/\.\.\/(omp-wsl|wsl)\/(current|windows-\d+\.\d+\.\d+-[a-f0-9]{12})\/(wsl|bridge)\/adapters\/pi\/index\.ts";\n/);
   if (!match) return 'foreign';
-  const argv = match[2] === 'wsl' ? legacyCommand : command;
+  const [, folder, release, bridge] = match;
+  const argv = bridge === 'wsl' ? legacyCommand : [join(data, '..', folder, 'bin/lcu-wsl'), ...command.slice(1)];
   if (!argv) return 'foreign';
   const expected = `export default pi => lcu(pi, {command: ${JSON.stringify(argv)}, connectOnLoad: true, ompEssentialTools: true});\n`;
   if (wrapper.slice(match[0].length) !== expected) return 'foreign';
-  return match[1] === 'current' ? 'linked' : 'pinned';
+  return folder === 'wsl' && release === 'current' ? 'linked' : 'pinned';
 }
 
 export function prepare(adapter) {

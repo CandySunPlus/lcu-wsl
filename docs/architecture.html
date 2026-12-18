@@ -81,20 +81,20 @@ text { font:600 12px var(--sans); fill:var(--ink); text-anchor:middle }
 <text x="160" y="256">Antigravity CLI</text><text class="tech" x="160" y="276">antigravity.mjs</text>
 <text x="160" y="496">通用 MCP 客户端</text><text class="tech" x="160" y="516">lcu-wsl mcp</text>
 <rect x="420" y="220" width="64" height="16" rx="2" fill="#bf4520"/><text class="tag" x="452" y="231" style="fill:#fff">STABLE</text>
-<text x="452" y="260">稳定入口</text><text class="tech" x="452" y="284">omp-wsl/current</text>
+<text x="452" y="260">稳定入口</text><text class="tech" x="452" y="284">lcu/wsl/current</text>
 <text class="tag" x="764" y="176">VERSIONED CACHE</text><text x="764" y="208">选中的上游适配器</text>
 <text class="tech" x="764" y="232">windows-&lt;release&gt;/</text><path d="M676 252H852" stroke="#bfc0c0"/>
 <text x="764" y="280">按客户端启动独立会话</text><text class="tech" x="764" y="304">Pi · agy · MCP</text>
 <text class="tech" x="764" y="344">prepare / host / cache</text>
-<text class="tag" x="1116" y="232">LAUNCHER</text><text x="1116" y="260">Windows 启动器</text><text class="tech" x="1116" y="284">lcu.cmd · current.json</text>
+<text class="tag" x="1116" y="232">LAUNCHER</text><text x="1116" y="260">Windows 启动器</text><text class="tech" x="1116" y="284">LCU-WSL\lcu.cmd</text>
 <text class="tag" x="1116" y="472">STORE</text><text x="1116" y="500">Codex 桌面运行时</text><text class="tech" x="1116" y="524">OpenAI.Codex</text>
 <path d="M32 652H1248" stroke="#bfc0c0"/>
 <path d="M56 684H100" class="route" marker-end="url(#arrow)"/><text class="legend" x="116" y="688">加载或调用</text>
 <path d="M404 684H448" class="success" marker-end="url(#hot)"/><text class="legend" x="464" y="688">更新时切换的符号链接</text>
 <rect class="zone" x="848" y="676" width="44" height="16"/><text class="legend" x="908" y="688">运行环境边界</text>
 </svg></div>
-<p>WSL 端的 <code>~/.local/share/lcu/omp-wsl/current</code> 是相对符号链接。OMP 先执行 <code>prepare</code> 再连接，agy 的 Relay 和 Hooks 使用同一入口。通用 MCP 的配置只保存启动命令，每次根据 Windows 选择的版本读取缓存，无需改写客户端 JSON。</p>
-<p>Windows 端的 <code>current.json</code> 由上游安装器维护。启动前检查 Store 包版本和路径；若发生变化，校验缓存 ZIP 后离线重新适配。刷新锁保护版本选择，不覆盖整个会话。</p></section>
+<p>WSL 端的 <code>~/.local/share/lcu/wsl/current</code> 是相对符号链接。OMP 先执行 <code>prepare</code> 再连接，agy 的 Relay 和 Hooks 使用同一入口。通用 MCP 每次根据 Windows 选择的版本读取缓存。</p>
+<p>Windows 端的 <code>%LOCALAPPDATA%\LCU-WSL\current.json</code> 由上游安装器维护。启动前检查 Store 包版本和路径；若发生变化，校验缓存 ZIP 后离线重新适配。刷新锁保护版本选择，不覆盖整个会话。</p></section>
 <section><small>02 / UPDATE</small><h2>从版本判断到客户端重启</h2>
 <p>关闭使用 LCU 的会话，执行 <code>git pull --ff-only &amp;&amp; ./bin/lcu-wsl update</code>。下图展开需要重建的路径。已是最新且缓存有效时，跳过构建和安装，仍检查稳定入口与旧注册。</p>
 <div class="figure">
@@ -130,9 +130,9 @@ text { font:600 12px var(--sans); fill:var(--ink); text-anchor:middle }
 <text x="340" y="380">恢复旧启动器与选择</text><text x="644" y="476" style="fill:#bf4520">原子切换 CURRENT</text>
 <text x="940" y="532">检查并迁移受管旧入口</text><text x="940" y="584">已注册或跳过</text>
 <g class="actor"><rect x="84" y="24" width="216" height="64" rx="6"/><rect x="384" y="24" width="216" height="64" rx="6"/><rect x="684" y="24" width="216" height="64" rx="6"/><rect x="984" y="24" width="216" height="64" rx="6"/></g>
-<text x="192" y="52">Windows 安装器</text><text class="tech" x="192" y="72">current.json</text>
+<text x="192" y="52">Windows 安装器</text><text class="tech" x="192" y="72">LCU-WSL\current.json</text>
 <text x="492" y="52">更新管理器</text><text class="tech" x="492" y="72">lcu-wsl update</text>
-<text x="792" y="52">WSL 适配层</text><text class="tech" x="792" y="72">js + js_reset / current</text>
+<text x="792" y="52">WSL 适配层</text><text class="tech" x="792" y="72">lcu/wsl/current</text>
 <text x="1092" y="52">上游注册工具</text><text class="tech" x="1092" y="72">OMP / agy</text>
 <path d="M32 652H1248" stroke="#bfc0c0"/>
 <path d="M56 684H100" class="route" marker-end="url(#seq)"/><text class="legend" x="116" y="688">调用</text>
@@ -142,5 +142,6 @@ text { font:600 12px var(--sans); fill:var(--ink); text-anchor:middle }
 </svg></div>
 <p><strong>构建选择。</strong> 稳定版标签、补丁顺序、提交和检测条件决定构建指纹。缺少构建记录、指纹变化或缓存损坏都会触发重建。<code>--rebuild</code> 强制构建，但仍拒绝降级。</p>
 <p><strong>失败边界。</strong> 新宿主或适配器校验失败时，不切换 WSL 链接，并恢复 Windows 选择文件。已经被商店删除的应用无法恢复。发布后，客户端注册各自独立；若某项迁移报错，修复原因后重跑 <code>update</code>，不必回退其他已成功的客户端。</p>
-<p><strong>首次迁移。</strong> 只迁移当前 OMP 配置和完整匹配的 agy 注册。其他旧 OMP 配置需分别执行一次 <code>OMP_PROFILE=work lcu-wsl update</code>。未注册、已解绑或手工改写的入口不自动接管。重启后可用 <code>lcu-wsl status</code> 检查关联，用 <code>lcu-wsl doctor</code> 检查宿主。</p>
+<p><strong>目录迁移。</strong> 更新时在刷新锁内检查旧安装和活动会话。将 <code>omp-wsl</code> 和 <code>LCU-OMP-WSL</code> 在各自文件系统内改名，保留独立的 <code>codex-home</code>。新旧目录并存时停止；发布前验证失败则撤销本次移动。</p>
+<p><strong>客户端迁移。</strong> 自动迁移当前 OMP 配置和完整匹配的 agy 注册。其他旧 OMP 配置需分别执行一次 <code>OMP_PROFILE=work ./bin/lcu-wsl update</code>。未注册、已解绑或手工改写的入口不自动接管。请将 shell 的 PATH 和外部 MCP 配置中的旧路径改为 <code>~/.local/share/lcu/wsl/bin</code> 下的新入口。</p>
 </section></main></body></html>

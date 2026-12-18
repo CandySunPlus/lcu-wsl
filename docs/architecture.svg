@@ -62,12 +62,12 @@
 <text x="160" y="256">Antigravity CLI</text><text class="tech" x="160" y="276">antigravity.mjs</text>
 <text x="160" y="496">通用 MCP 客户端</text><text class="tech" x="160" y="516">lcu-wsl mcp</text>
 <rect x="420" y="220" width="64" height="16" rx="2" fill="#bf4520"/><text class="tag" x="452" y="231" style="fill:#fff">STABLE</text>
-<text x="452" y="260">稳定入口</text><text class="tech" x="452" y="284">omp-wsl/current</text>
+<text x="452" y="260">稳定入口</text><text class="tech" x="452" y="284">lcu/wsl/current</text>
 <text class="tag" x="764" y="176">VERSIONED CACHE</text><text x="764" y="208">选中的上游适配器</text>
 <text class="tech" x="764" y="232">windows-&lt;release&gt;/</text><path d="M676 252H852" stroke="#bfc0c0"/>
 <text x="764" y="280">按客户端启动独立会话</text><text class="tech" x="764" y="304">Pi · agy · MCP</text>
 <text class="tech" x="764" y="344">prepare / host / cache</text>
-<text class="tag" x="1116" y="232">LAUNCHER</text><text x="1116" y="260">Windows 启动器</text><text class="tech" x="1116" y="284">lcu.cmd · current.json</text>
+<text class="tag" x="1116" y="232">LAUNCHER</text><text x="1116" y="260">Windows 启动器</text><text class="tech" x="1116" y="284">LCU-WSL\lcu.cmd</text>
 <text class="tag" x="1116" y="472">STORE</text><text x="1116" y="500">Codex 桌面运行时</text><text class="tech" x="1116" y="524">OpenAI.Codex</text>
 <path d="M32 652H1248" stroke="#bfc0c0"/>
 <path d="M56 684H100" class="route" marker-end="url(#architecture-arrow)"/><text class="legend" x="116" y="688">加载或调用</text>
