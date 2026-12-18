@@ -1,6 +1,6 @@
 # LCU for WSL
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](README.zh-CN.md) | [Architecture and update sequence (Chinese HTML)](docs/architecture.html)
 
 Use the Windows desktop from Oh My Pi (OMP), Antigravity CLI (`agy`) or another stdio MCP client in WSL. Clients share one Windows [LCU](https://github.com/amontlabs/lcu) installation, not a running MCP connection. LCU supplies the adapters, transport and host. Windows support is experimental. Independent sessions can still interfere on the same desktop.
 
@@ -17,7 +17,7 @@ export PATH="$HOME/.local/share/lcu/omp-wsl/bin:$PATH"
 
 Run as your normal WSL account. `install` builds the pinned release without registering any agent. Keep the PATH line in your shell profile or use `./bin/lcu-wsl` from the checkout. The installed command and Node must be executable in your client's environment.
 
-**Migrating from lcu-wsl-omp?** Keep your existing installation. Use `./bin/lcu-wsl update` instead of `install`, then run `setup` for each desired client. The old `refresh-wsl-omp.sh` is replaced by the commands below. Existing links and the `%LOCALAPPDATA%\LCU-OMP-WSL` prefix are retained. The bridge uses its own `codex-home` under that prefix, not your Codex home.
+**Migrating from lcu-wsl-omp?** Run `./bin/lcu-wsl update` instead of `install`. It migrates recognized links for the current OMP profile and agy, even without a rebuild. Use `setup` only for new clients. The bridge keeps `%LOCALAPPDATA%\LCU-OMP-WSL` and its isolated `codex-home`.
 
 ## Connect clients
 
@@ -65,7 +65,8 @@ lcu-wsl prune                  # close all LCU sessions first
 Remove generic MCP entries in the client itself. `status` cannot see those registrations. Diagnostics do not approve apps or prove that the client can display prompts.
 
 - **Store change:** start the client normally. Before launching Windows, the bridge checks the actual app version and path. A shared lock serializes offline host refresh from the verified cached ZIP. Running `lcu.cmd` directly bypasses this. If needed, run `doctor` first to avoid a client startup timeout.
-- **LCU change:** close sessions and run `update`. It refuses downgrades, skips a current verified build and restores the previous Windows selectors on failed host validation. It cannot recover a removed Store app. Re-run `setup` for agy and each OMP profile to pick up new adapters, then restart. Generic MCP follows the selected release automatically.
+- **LCU change:** close sessions, run `update`, then restart clients. No repeat `setup` is needed. OMP and agy follow the stable `current` link; generic MCP resolves the selected release on launch. For each additional profile with an old version-specific link, run `OMP_PROFILE=work lcu-wsl update` once with its profile name. Unlinked and custom registrations are not re-created.
+- **Recovery:** failed host or adapter validation keeps the previous link and restores the Windows selectors. This cannot restore a removed Store app. If a client migration fails after publication, resolve the error and repeat `update`; successful registrations remain in place.
 - **Manager change:** run `git pull --ff-only && ./bin/lcu-wsl update` in the checkout.
 - **Cleanup:** `prune` keeps the current Windows release and WSL adapters referenced by OMP packages or Antigravity configuration. It leaves the Store app, Codex home and browser data alone.
 

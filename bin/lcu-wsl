@@ -107,7 +107,7 @@ case $action in
       tag=$(gh release view --repo amontlabs/lcu --json tagName --jq .tagName)
       plan=$(manage plan "$tag" "${2-}")
       if [[ $plan == current ]]; then
-        manage install
+        manage update
         lcu --version
       fi
     fi
@@ -115,6 +115,6 @@ case $action in
     stage=$(mktemp -d "$(wslpath -u "$win_temp")/lcu-wsl.XXXXXXXX")
     trap 'rm -rf -- "$stage"' EXIT
     bash "$here/build-windows.sh" "$stage" "$tag"
-    manage install "$stage"/lcu-*-windows-x64.zip
+    manage "$action" "$stage"/lcu-*-windows-x64.zip
     (lcu --version) ;;
 esac

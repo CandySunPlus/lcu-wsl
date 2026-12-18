@@ -1,6 +1,6 @@
 # 在 WSL 中使用 LCU
 
-[English](README.md) | 简体中文
+[English](README.md) | 简体中文 | [架构与更新时序图（下载后用浏览器打开）](docs/architecture.html)
 
 让 WSL 里的 Oh My Pi（OMP）、Antigravity CLI（`agy`）和其他 stdio MCP 客户端操作 Windows 桌面。只需安装一份 Windows [LCU](https://github.com/amontlabs/lcu)，各客户端独立启动 MCP 连接。适配器、传输和宿主均由上游提供。Windows 支持仍属实验性质。会话虽然独立，但同时操作同一桌面仍可能互相干扰。
 
@@ -18,7 +18,7 @@ export PATH="$HOME/.local/share/lcu/omp-wsl/bin:$PATH"
 
 以普通 WSL 用户身份执行。`install` 构建指定版本，不注册任何客户端。将 PATH 设置写入 shell 配置，或直接在仓库中使用 `./bin/lcu-wsl`。客户端运行环境需要能执行已安装的命令和 Node。
 
-**从 lcu-wsl-omp 迁移**：保留现有安装，用 `./bin/lcu-wsl update` 代替 `install`，再按需执行下方的 `setup`。新命令取代原来的 `refresh-wsl-omp.sh`。已有插件关联和 `%LOCALAPPDATA%\LCU-OMP-WSL` 安装目录不变。桥接程序使用该目录下独立的 `codex-home`，不修改你的 Codex 主目录。
+**从 lcu-wsl-omp 迁移**：用 `./bin/lcu-wsl update` 代替 `install`。即使无需重建，也会迁移能识别的当前 OMP 配置和 agy 注册。只需为新客户端执行 `setup`。保留 `%LOCALAPPDATA%\LCU-OMP-WSL` 安装目录及独立的 `codex-home`。
 
 ## 接入客户端
 
@@ -66,7 +66,8 @@ lcu-wsl prune                  # 先关闭所有 LCU 会话
 通用 MCP 配置由客户端自行管理和删除，`status` 无法列出这些注册。诊断不会批准应用访问，也不能证明客户端可以显示授权表单。
 
 - **商店更新**：正常启动客户端即可。启动 Windows 宿主前会检查应用版本和实际路径。若有变化，使用共享锁和校验过的 ZIP 离线适配。直接运行 `lcu.cmd` 会跳过检查。为避免首次启动超时，可以提前运行 `doctor`。
-- **LCU 更新**：关闭会话，执行 `update`。不会降级；版本和缓存有效时跳过构建。宿主验证失败会恢复原 Windows 启动器和版本选择，但无法恢复已被商店移除的应用。请为 agy 和各 OMP 配置重新运行 `setup` 并重启，以使用新版适配器。通用 MCP 自动使用当前版本。
+- **LCU 更新**：关闭会话，运行 `update` 后重启客户端，不必重复 `setup`。OMP 和 agy 通过 `current` 跟随新版本；通用 MCP 启动时自动选择当前版本。其他仍绑定旧版本的 OMP 配置需分别执行一次 `OMP_PROFILE=work lcu-wsl update`，将 `work` 换成对应配置名。更新不会重新注册已解绑或自定义的入口。
+- **失败恢复**：宿主或适配器校验失败时保留旧链接，恢复 Windows 版本选择，但无法恢复已被商店移除的应用。若版本发布后某个客户端迁移报错，解决问题后再次运行 `update` 即可，已成功的注册不受影响。
 - **管理器更新**：在仓库中执行 `git pull --ff-only && ./bin/lcu-wsl update`。
 - **清理**：`prune` 保留当前 Windows 版本及 OMP 插件包或 Antigravity 配置仍引用的 WSL 适配器。不修改商店应用、Codex 主目录或浏览器数据。
 

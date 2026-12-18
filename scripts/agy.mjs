@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 const node = realpathSync(process.execPath);
 const events = { SessionStart: 10, PreInvocation: 30, Stop: 60 };
-const release = /^windows-\d+\.\d+\.\d+-[a-f0-9]{12}$/;
+const release = /^(?:current|windows-\d+\.\d+\.\d+-[a-f0-9]{12})$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function read(path) {
@@ -61,7 +61,7 @@ function inspect({ home, data, command }) {
         continue;
       }
       // A missing server can leave orphaned hooks. Only remove exact bridge commands.
-      const name = text.match(/(windows-\d+\.\d+\.\d+-[a-f0-9]{12})\/adapters\/antigravity\.mjs'? --hook$/)?.[1];
+      const name = text.match(/(current|windows-\d+\.\d+\.\d+-[a-f0-9]{12})\/adapters\/antigravity\.mjs'? --hook$/)?.[1];
       if (!name) return { conflict: hooks.path };
       const path = join(data, name, 'adapters/antigravity.mjs');
       const expected = `${word(executable)} ${word(path)} --hook`;
@@ -76,7 +76,7 @@ function inspect({ home, data, command }) {
   }
   if (changed && !Object.keys(entry).length) delete hooks.config.lcu;
   if (server) delete servers.lcu;
-  return { linked, mcp: server && mcp, hooks: changed && hooks };
+  return { linked, folder, mcp: server && mcp, hooks: changed && hooks };
 }
 
 function owned(ctx) {
@@ -92,6 +92,11 @@ export function setup(ctx) {
 
 export function status(ctx) {
   return inspect(ctx).linked === true;
+}
+
+export function needsMigration(ctx) {
+  const { linked, folder } = inspect(ctx);
+  return linked && folder !== 'current';
 }
 
 export function referenced({ home }) {

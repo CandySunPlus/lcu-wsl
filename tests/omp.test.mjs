@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { referenced, setup, status, unlink } from '../scripts/omp.mjs';
+import { needsMigration, prepare, referenced, setup, status, unlink } from '../scripts/omp.mjs';
 
 const upstream = process.env.LCU_UPSTREAM;
 const release = 'windows-0.17.2-0123456789ab';
@@ -34,7 +34,9 @@ test('native links are profile-specific and a same-name foreign plugin survives'
   t.after(() => { process.env = env; });
   process.env = { HOME: ctx.home, PATH: env.PATH, OMP_PROFILE: 'work' };
   ctx.harness = await import(resolve(upstream, 'lcu/harness_setup.mjs'));
+  prepare(ctx.adapter);
   setup(ctx);
+  assert.equal(needsMigration(ctx), true);
   assert.equal(status(ctx), true);
   process.env.OMP_PROFILE = 'personal';
   assert.equal(status(ctx), false);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -15,8 +15,7 @@ test('rejects arbitrary host switches and unknown agents before Windows access',
   }
 });
 
-// Run the shipped upstream relays against LCU's contract fixture, never a desktop.
-test('independent agy and generic sessions share the install, not stdio or the refresh lock', { skip: !upstream, timeout: 20000 }, async t => {
+function fixture(t) {
   const home = mkdtempSync(join(tmpdir(), 'bridge user '));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const env = { HOME: home, PATH: `${home}:${process.env.PATH}`, LCU_DIAGNOSTIC_LOG: '0',
@@ -45,6 +44,12 @@ test('independent agy and generic sessions share the install, not stdio or the r
 [[ $1 == /d && $2 == /c && $3 == lcu.cmd ]]
 echo "$*" >> "$HOME/launches"
 exec node "$HOME/fixture.mjs"`);
+  return { env, run, prefix, home, release, data, adapter, load, save };
+}
+
+// Run the shipped upstream relays against LCU's contract fixture, never a desktop.
+test('independent agy and generic sessions share the install, not stdio or the refresh lock', { skip: !upstream, timeout: 20000 }, async t => {
+  const { env, run, home, load } = fixture(t);
   const generic = JSON.parse(run('setup', '--agent', 'mcp')).mcpServers.lcu;
   run('setup', '--agent', 'agy');
   const agy = load(join(home, '.gemini/config/mcp_config.json')).mcpServers.lcu;
@@ -63,4 +68,56 @@ exec node "$HOME/fixture.mjs"`);
   }
   assert.deepEqual(readFileSync(join(home, 'launches'), 'utf8').trim().split('\n'), ['/d /c lcu.cmd', '/d /c lcu.cmd --chrome']);
   assert.equal(JSON.parse(run('prepare', '--chrome')).at(-1), '--chrome');
+});
+
+test('update migrates owned pins once, preserves unlink and rejects an incomplete release', { skip: !upstream }, async t => {
+  const { home, env, run, prefix, release, adapter, data, save, load } = fixture(t);
+  const { prepare } = await import('../scripts/omp.mjs');
+  const harness = await import(resolve(upstream, 'lcu/harness_setup.mjs'));
+  const command = [join(data, 'bin/lcu-wsl'), 'host', '--chrome'];
+  const current = join(data, 'current');
+  const mcp = join(home, '.gemini/config/mcp_config.json');
+  const hooks = join(home, '.gemini/config/hooks.json');
+  const update = () => execFileSync(process.execPath, [resolve(import.meta.dirname, '../scripts/adapter.mjs'),
+    'update', prefix, 'C:\\LCU', join(home, 'cmd.exe'), join(home, 'powershell.exe')], { env, encoding: 'utf8', stdio: 'pipe' });
+  update();
+  assert.equal(existsSync(mcp), false);
+  assert.equal(existsSync(join(data, '../omp')), false);
+  prepare(adapter);
+  for (const profile of ['work', 'other']) {
+    harness.configureOmp(home, command, join(adapter, 'bridge'), { scope: 'user', env: { ...env, OMP_PROFILE: profile } });
+  }
+  env.OMP_PROFILE = 'work';
+  const wrapper = profile => {
+    const result = execFileSync('omp', ['plugin', 'list', '--json'], { cwd: home, env: { ...env, OMP_PROFILE: profile } });
+    return join(JSON.parse(result).npm.find(item => item.name === 'lcu-computer-use').path, 'index.ts');
+  };
+  const work = wrapper('work');
+  const other = wrapper('other');
+  harness.configureAntigravity(home, command, process.execPath, adapter);
+  rmSync(current);
+  update();
+  assert.match(readFileSync(work, 'utf8'), /current\/bridge/);
+  assert.ok(readFileSync(other, 'utf8').includes(release));
+  assert.equal(load(mcp).mcpServers.lcu.args[0], join(current, 'adapters/antigravity.mjs'));
+  assert.match(load(hooks).lcu.Stop[0].command, /current\/adapters/);
+  const times = () => [work, other, mcp, hooks].map(path => statSync(path).mtimeMs);
+  const before = times();
+  const next = '0.17.2-aaaaaaaaaaaa';
+  const target = join(data, `windows-${next}`);
+  mkdirSync(target);
+  symlinkSync(join(prefix, 'releases', release), join(prefix, 'releases', next));
+  save(join(prefix, 'current.json'), { release: next });
+  assert.throws(update, /Missing LCU adapter file/);
+  assert.equal(readlinkSync(current), `windows-${release}`);
+  for (const name of ['adapters', 'lcu']) symlinkSync(resolve(upstream, name), join(target, name));
+  update();
+  assert.equal(readlinkSync(current), `windows-${next}`);
+  assert.deepEqual(times(), before);
+  run('unlink', '--agent', 'omp');
+  run('unlink', '--agent', 'agy');
+  update();
+  assert.equal(existsSync(work), false);
+  assert.equal(load(mcp).mcpServers.lcu, undefined);
+  assert.ok(existsSync(other));
 });

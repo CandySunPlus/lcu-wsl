@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as agy from './agy.mjs';
 import * as omp from './omp.mjs';
@@ -16,6 +16,41 @@ const data = join(home, '.local/share/lcu/omp-wsl');
 const launcher = join(data, 'bin/lcu-wsl');
 const ctx = { home, data, command: [launcher, 'host', '--chrome'] };
 const agents = { omp, agy };
+const current = join(data, 'current');
+const generation = /^windows-\d+\.\d+\.\d+-[a-f0-9]{12}$/;
+
+function currentTarget() {
+  const entry = lstatSync(current, { throwIfNoEntry: false });
+  if (!entry) return null;
+  const target = entry.isSymbolicLink() && readlinkSync(current);
+  if (!generation.test(target)) throw new Error(`Refusing to replace an unmanaged path: ${current}`);
+  return target;
+}
+
+// The refresh lock covers staging and rename, never a client's live MCP session.
+function activate(adapter) {
+  const target = basename(adapter);
+  const previous = currentTarget();
+  for (const file of ['adapters/pi/index.ts', 'adapters/antigravity.mjs', 'adapters/mcp.mjs', 'lcu/harness_setup.mjs']) {
+    if (!existsSync(join(adapter, file))) throw new Error(`Missing LCU adapter file: ${file}`);
+  }
+  omp.prepare(adapter);
+  publishManager();
+  if (previous === target) return;
+  const stage = mkdtempSync(join(data, '.switch-'));
+  try {
+    symlinkSync(target, join(stage, 'next'));
+    renameSync(join(stage, 'next'), current);
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+async function link(name) {
+  const harness = await import(pathToFileURL(join(current, 'lcu/harness_setup.mjs')));
+  await agents[name].setup({ ...ctx, adapter: current, harness });
+  console.log(`Linked ${name} with Chrome. Restart the client.`);
+}
 
 // Client registrations must survive moving or deleting the source checkout.
 function publishManager() {
@@ -36,11 +71,12 @@ function publishManager() {
 
 async function prune() {
   const keep = new Set(readdirSync(join(prefix, 'releases')).map(name => `windows-${name}`));
+  keep.add(currentTarget());
   for (const agent of Object.values(agents)) {
     for (const ref of await agent.referenced(ctx)) keep.add(ref);
   }
   for (const entry of readdirSync(data, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !/^windows-\d+\.\d+\.\d+-[a-f0-9]{12}$/.test(entry.name) || keep.has(entry.name)) continue;
+    if (!entry.isDirectory() || !generation.test(entry.name) || keep.has(entry.name)) continue;
     rmSync(join(data, entry.name), { recursive: true });
     console.log(`Removed unused WSL adapter ${entry.name}`);
   }
@@ -72,7 +108,10 @@ function cache({ release, selected }) {
 async function configure(active) {
   const adapter = cache(active);
   const agent = args[4];
-  if (action === 'cache') return console.log(adapter);
+  if (action === 'cache') {
+    if (currentTarget() !== basename(adapter)) activate(adapter);
+    return console.log(adapter);
+  }
   if (action === 'doctor') {
     if (agent && agent !== 'mcp' && !await agents[agent].status(ctx)) throw new Error(`${agent} is not linked to lcu-wsl.`);
     const command = agent === 'mcp'
@@ -82,16 +121,7 @@ async function configure(active) {
     console.log(`LCU ${active.release}: js and js_reset available.`);
     return;
   }
-  publishManager();
-  if (action === 'install') return;
-  if (agent === 'mcp') {
-    if (!existsSync(join(adapter, 'adapters/mcp.mjs'))) throw new Error('Missing upstream MCP relay. Run lcu-wsl update.');
-    console.log(JSON.stringify({ mcpServers: { lcu: { command: launcher, args: ['mcp'] } } }, null, 2));
-    return;
-  }
-  const harness = await import(pathToFileURL(join(adapter, 'lcu/harness_setup.mjs')));
-  await agents[agent].setup({ ...ctx, adapter, harness });
-  console.log(`Linked ${agent} with Chrome. Restart the client.`);
+  activate(adapter);
 }
 
 function showBuild() {
@@ -124,10 +154,26 @@ if (action === 'status') {
   if (!isStore(selection(prefix).descriptor)) throw new Error('Expected a Store installation.');
   await prune();
 } else if (action === 'host' || action === 'prepare') {
-  await ensureStore(paths);
+  await ensureStore(paths, undefined, active => {
+    if (currentTarget() !== `windows-${active.release}`) activate(cache(active));
+  });
   if (action === 'prepare') console.log(JSON.stringify(launchCommand(paths, args[4] === '--chrome')));
-} else if (['setup', 'install', 'cache', 'doctor'].includes(action)) {
-  await ensureStore(paths, action === 'install' ? args[4] : undefined, configure);
+} else if (['setup', 'install', 'update', 'cache', 'doctor'].includes(action)) {
+  ctx.legacyCommand = launchCommand(paths);
+  await ensureStore(paths, ['install', 'update'].includes(action) ? args[4] : undefined, configure);
+  // Upstream rolls back each registration separately. Never undo a published
+  // runtime under another client if migration fails; update can retry that link.
+  if (action === 'update') {
+    for (const [name, agent] of Object.entries(agents)) {
+      if (agent.needsMigration(ctx)) await link(name);
+    }
+  } else if (action === 'setup') {
+    if (args[4] === 'mcp') {
+      console.log(JSON.stringify({ mcpServers: { lcu: { command: launcher, args: ['mcp'] } } }, null, 2));
+    } else {
+      await link(args[4]);
+    }
+  }
 } else {
   throw new Error('Unknown adapter action.');
 }
