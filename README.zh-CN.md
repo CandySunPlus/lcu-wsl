@@ -82,6 +82,6 @@ OMP_PROFILE=work ./scripts/refresh-wsl-omp.sh --link-only
 
 ## 从源码构建
 
-上游尚未发布 Windows ZIP 安装包。[构建脚本](scripts/build-windows.sh) 默认使用指定的发行版标签。如果该版本缺少 [Windows CLI 路径获取修复](https://github.com/amontlabs/lcu/pull/111)或[商店版安装支持](https://github.com/CandySunPlus/lcu-wsl-omp/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda)，脚本会应用相应的固定补丁。如果补丁与上游代码冲突，构建会在安装前停止。
+上游尚未发布 Windows ZIP 安装包。[构建脚本](scripts/build-windows.sh) 默认使用指定的发行版标签。如果该版本缺少 [Windows CLI 路径获取修复](https://github.com/amontlabs/lcu/pull/111)、[内联 native-pipe 宿主修复](https://github.com/amontlabs/lcu/pull/116)或[商店版安装支持](https://github.com/CandySunPlus/lcu-wsl-omp/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda)，脚本会应用相应的固定补丁。如果补丁与上游代码冲突，构建会在安装前停止。
 
 执行 `node --test tests/*.test.mjs` 运行本地安全检查。执行 `bash scripts/build-windows.sh "$(mktemp -d)"` 只构建并校验 Windows ZIP 安装包，不执行安装。请在可随时丢弃的 Windows/WSL 测试环境中验证安装流程和桌面操作。

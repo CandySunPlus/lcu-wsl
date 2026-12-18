@@ -2,7 +2,7 @@
 set -euo pipefail
 
 output=${1:?Usage: build-windows.sh OUTPUT_DIRECTORY [vMAJOR.MINOR.PATCH]}
-tag=${2:-v0.17.0}
+tag=${2:-v0.17.2}
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected a stable LCU version.' >&2; exit 2; }
 upstream=https://github.com/amontlabs/lcu.git
 source_dir=$(mktemp -d)
@@ -19,6 +19,9 @@ apply_commit() {
 }
 if ! grep -q getCodexCliPath "$source_dir/lcu/windows_host_analyze.cjs"; then
   apply_commit "$upstream" 0f41a081d60bfa7bba3229697bc18063d9f14b9a
+fi
+if ! grep -q pipeListeners "$source_dir/lcu/windows_host_analyze.cjs"; then
+  apply_commit https://github.com/CandySunPlus/lcu.git 9b4c335523a140cd0bbbc225637f34ace8df5d86
 fi
 if ! grep -q "'in-place'" "$source_dir/scripts/install_windows.mjs"; then
   apply_commit https://github.com/CandySunPlus/lcu-wsl-omp.git 41975ddf61403fd0a789ca90e67b32f1674b9dda

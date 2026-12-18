@@ -81,6 +81,6 @@ Older LCU releases stay on disk until you run `--prune`. It keeps the current Wi
 
 ## Source builds
 
-Upstream does not publish a Windows ZIP yet. [The build script](scripts/build-windows.sh) defaults to a known release tag. It applies the pinned [Windows CLI getter fix](https://github.com/amontlabs/lcu/pull/111) and [Store installation support](https://github.com/CandySunPlus/lcu-wsl-omp/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda) when absent. If upstream changes conflict with these patches, the build stops before installation.
+Upstream does not publish a Windows ZIP yet. [The build script](scripts/build-windows.sh) defaults to a known release tag. It applies the pinned [Windows CLI getter fix](https://github.com/amontlabs/lcu/pull/111), [inlined native-pipe host fix](https://github.com/amontlabs/lcu/pull/116) and [Store installation support](https://github.com/CandySunPlus/lcu-wsl-omp/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda) when absent. If upstream changes conflict with these patches, the build stops before installation.
 
 Run `node --test tests/*.test.mjs` for the local safety checks. `bash scripts/build-windows.sh "$(mktemp -d)"` builds and verifies the Windows ZIP without installing anything. Keep installation and desktop checks in a disposable Windows/WSL environment.
