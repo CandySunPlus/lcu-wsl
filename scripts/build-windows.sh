@@ -24,7 +24,7 @@ if ! grep -q pipeListeners "$source_dir/lcu/windows_host_analyze.cjs"; then
   apply_commit https://github.com/CandySunPlus/lcu.git 9b4c335523a140cd0bbbc225637f34ace8df5d86
 fi
 if ! grep -q "'in-place'" "$source_dir/scripts/install_windows.mjs"; then
-  apply_commit https://github.com/CandySunPlus/lcu-wsl-omp.git 41975ddf61403fd0a789ca90e67b32f1674b9dda
+  apply_commit https://github.com/CandySunPlus/lcu-wsl.git 41975ddf61403fd0a789ca90e67b32f1674b9dda
 fi
 (cd "$source_dir" && node --test --test-reporter=dot tests/node/{windows_host,install_windows,windows,maintenance,runtime}.test.mjs)
 python3 "$source_dir/scripts/build_bundle.py" --platform windows --output "$output"

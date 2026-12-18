@@ -44,9 +44,11 @@ export function updateNeeded(active, tag) {
   return !isStore(active.descriptor) || !validBundle(join(active.selected, 'wsl.zip'));
 }
 
-export function launchCommand([prefix, windowsPrefix, cmd]) {
-  return ['/usr/bin/env', '-C', prefix, 'WSLENV=CODEX_HOME/w', `CODEX_HOME=${windowsPrefix}\\codex-home`,
-    cmd, '/d', '/c', 'lcu.cmd', '--chrome'];
+export function launchCommand([prefix, windowsPrefix, cmd], chrome = true) {
+  const command = ['/usr/bin/env', '-C', prefix, 'WSLENV=CODEX_HOME/w', `CODEX_HOME=${windowsPrefix}\\codex-home`,
+    cmd, '/d', '/c', 'lcu.cmd'];
+  if (chrome) command.push('--chrome');
+  return command;
 }
 
 // AppX registers secondary-drive packages via a junction on the system volume.
@@ -76,7 +78,7 @@ function install(powershell, windowsPrefix, bundle) {
     if (!root) throw new Error('Missing Windows installer in LCU archive.');
     execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
       'scripts\\install.ps1', '--runtime-only', '--in-place', '--prefix', windowsPrefix],
-      { cwd: join(stage, root), stdio: ['ignore', 'inherit', 'inherit'] });
+      { cwd: join(stage, root), stdio: ['ignore', 2, 2] });
   } finally {
     execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command',
       'Remove-Item -LiteralPath $env:LCU_STAGE -Recurse -Force -ErrorAction Stop'],
@@ -117,7 +119,7 @@ export async function ensureStore(paths, bundle, link) {
     console.error(`Adapting LCU to Store package ${current.version}...`);
     bundle = join(active.selected, 'wsl.zip');
     if (!validBundle(bundle)) {
-      throw new Error('Missing or invalid offline bundle. Run refresh-wsl-omp.sh --update.');
+      throw new Error('Missing or invalid offline bundle. Run lcu-wsl update.');
     }
   }
   await withRollback(prefix, async () => {
@@ -127,16 +129,20 @@ export async function ensureStore(paths, bundle, link) {
     const cached = join(active.selected, 'wsl.zip');
     copyFileSync(bundle, cached);
     writeFileSync(`${cached}.sha256`, digest(cached));
-    // Upstream connect() performs the MCP handshake and requires both js and js_reset.
-    const { createCuaClient } = await import(pathToFileURL(join(active.selected, 'adapters/client.mjs')));
-    const client = createCuaClient({ command: launchCommand(paths), cwd: prefix, adapter: 'omp' });
-    try {
-      await client.connect();
-    } finally {
-      await client.close();
-    }
+    await checkTools(active.selected, launchCommand(paths), prefix);
     await link?.(active);
   });
+}
+
+// Upstream connect() performs the MCP handshake and requires both js and js_reset.
+export async function checkTools(release, command, cwd) {
+  const { createCuaClient } = await import(pathToFileURL(join(release, 'adapters/client.mjs')));
+  const client = createCuaClient({ command, cwd, adapter: 'omp' });
+  try {
+    await client.connect();
+  } finally {
+    await client.close();
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await ensureStore(process.argv.slice(2));

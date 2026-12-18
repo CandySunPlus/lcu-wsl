@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'HELP'
+Usage: lcu-wsl install | update | status | prune
+       lcu-wsl setup --agent omp|agy|mcp
+       lcu-wsl unlink --agent omp|agy
+       lcu-wsl doctor [--agent omp|agy|mcp]
+       lcu-wsl mcp [--chrome]
+
+Install builds the pinned Windows runtime. Update selects the latest stable LCU.
+Setup links the current OMP profile or agy user, or prints generic MCP JSON.
+Restart linked clients after setup. Close all LCU sessions before pruning.
+HELP
+}
+fail() { echo "$1" >&2; exit 2; }
+action=${1:-help}
+agent=''
+chrome=()
+case $action in
+  help|-h|--help) usage; exit ;;
+  install|update|status|prune) (( $# == 1 )) || fail 'Unexpected argument.' ;;
+  setup|unlink|doctor)
+    if [[ $action != doctor || $# != 1 ]]; then
+      [[ $# == 3 && $2 == --agent ]] || fail 'Expected --agent omp|agy|mcp.'
+      agent=$3
+      case $agent in
+        omp|agy) ;;
+        mcp) [[ $action != unlink ]] || fail 'Remove the MCP entry in your client.' ;;
+        *) fail 'Expected --agent omp|agy|mcp.' ;;
+      esac
+    fi ;;
+  mcp|host|prepare)
+    if (( $# > 1 )); then
+      [[ $# == 2 && $2 == --chrome ]] || fail 'Expected only --chrome.'
+      chrome=(--chrome)
+    fi ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+root=$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")
+here=$root/scripts
+data=$HOME/.local/share/lcu/omp-wsl
+mkdir -p -m 700 -- "$data"
+exec 9>"$data/.refresh.lock"
+flock -w 300 9 || fail 'Timed out waiting for another WSL refresh.'
+if [[ $action == unlink || $action == status ]]; then
+  exec node "$here/adapter.mjs" "$action" "$agent"
+fi
+
+system32=/mnt/c/Windows/System32
+powershell=$(command -v powershell.exe || echo "$system32/WindowsPowerShell/v1.0/powershell.exe")
+cmd=$(command -v cmd.exe || echo "$system32/cmd.exe")
+for tool in "$powershell" "$cmd" wslpath node; do
+  command -v "$tool" >/dev/null || fail "Missing WSL prerequisite: $tool"
+done
+pswin() { "$powershell" -NoProfile -NonInteractive "$@" </dev/null; }
+winpath() { pswin -Command "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Write($1)"; }
+win_prefix=$(winpath '(Join-Path $env:LOCALAPPDATA "LCU-OMP-WSL")')
+prefix=$(wslpath -u "$win_prefix")
+paths=("$prefix" "$win_prefix" "$cmd" "$powershell")
+manage() { node "$here/adapter.mjs" "$1" "${paths[@]}" "${@:2}" </dev/null; }
+lcu() {
+  cd -- "$prefix"
+  export WSLENV=CODEX_HOME/w CODEX_HOME="$win_prefix\\codex-home"
+  exec "$cmd" /d /c lcu.cmd "$@"
+}
+
+case $action in
+  host|prepare|mcp)
+    # Never hold the refresh lock over a live stdio connection or consume its stdin.
+    if [[ $action == mcp ]]; then
+      adapter=$(manage cache)
+      exec 9>&-
+      exec node "$here/mcp.mjs" "$adapter" "${paths[@]:0:3}" "${chrome[@]}"
+    fi
+    manage "$action" "${chrome[@]}"
+    exec 9>&-
+    [[ $action == host ]] || exit 0
+    lcu "${chrome[@]}" ;;
+  doctor)
+    manage doctor "$agent"
+    lcu doctor --non-interactive ;;
+  prune)
+    manage host
+    pswin -Command '
+      $ErrorActionPreference = "Stop"
+      $root = (Join-Path $env:LOCALAPPDATA "LCU-OMP-WSL") + "\"
+      $active = Get-CimInstance Win32_Process | Where-Object {
+        $_.ProcessId -ne $PID -and ($_.ExecutablePath -like "$root*" -or $_.CommandLine -like "*$root*")
+      }
+      if ($active) { throw "Close active LCU sessions before pruning." }'
+    (lcu prune --keep 1 --yes)
+    manage prune ;;
+  setup) manage setup "$agent" ;;
+  install|update)
+    tag=''
+    if [[ $action == update ]]; then
+      command -v gh >/dev/null || fail 'Install GitHub CLI (gh) for update.'
+      tag=$(gh release view --repo amontlabs/lcu --json tagName --jq .tagName)
+      plan=$(manage plan "$tag")
+      if [[ $plan == current ]]; then
+        manage install
+        lcu --version
+      fi
+    fi
+    win_temp=$(winpath '$env:TEMP')
+    stage=$(mktemp -d "$(wslpath -u "$win_temp")/lcu-wsl.XXXXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    bash "$here/build-windows.sh" "$stage" "$tag"
+    manage install "$stage"/lcu-*-windows-x64.zip
+    (lcu --version) ;;
+esac

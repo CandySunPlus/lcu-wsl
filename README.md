@@ -1,86 +1,75 @@
-# LCU for Oh My Pi on WSL
+# LCU for WSL
 
 English | [简体中文](README.zh-CN.md)
 
-Run [LCU](https://github.com/amontlabs/lcu) on Windows and expose its computer-use tools to Oh My Pi (OMP) inside WSL. This repository manages installation and profile links only. It does not ship LCU, Codex or a separate MCP implementation.
+Use the Windows desktop from Oh My Pi (OMP), Antigravity CLI (`agy`) or another stdio MCP client in WSL. Clients share one Windows [LCU](https://github.com/amontlabs/lcu) installation, not a running MCP connection. LCU supplies the adapters, transport and host. Windows support is experimental. Independent sessions can still interfere on the same desktop.
 
-## Install or update
+## Install once
 
-Use Windows 11 x64 with the official `OpenAI.Codex` Store app installed for your account. In WSL, enable Windows interop, mount the system drive at `/mnt/c`, and install OMP, Git, Python 3.12+, Node 22.15+, npm, `tar`, `flock` and `sha256sum`. The build needs access to GitHub and npm. Windows support is experimental upstream.
-
-For a **first install**, close other sessions using LCU and run these commands as your normal WSL user. The script without arguments always builds the pinned LCU release. For an existing installation, [use `--update` instead](#update-lcu).
+Use Windows 11 x64 with the official `OpenAI.Codex` Store app installed for your account. Windows must allow the bundled Node executable to run. In WSL, enable Windows interop, mount the system drive at `/mnt/c`, and install Git, Python 3.12+, Node 22.15+, npm, `tar`, `flock` and `sha256sum`. Build access to GitHub and npm is required. You only need the clients you use.
 
 ```sh
-git clone https://github.com/CandySunPlus/lcu-wsl-omp.git
-cd lcu-wsl-omp
-./scripts/refresh-wsl-omp.sh
+git clone https://github.com/CandySunPlus/lcu-wsl.git
+cd lcu-wsl
+./bin/lcu-wsl install
+export PATH="$HOME/.local/share/lcu/omp-wsl/bin:$PATH"
 ```
 
-LCU uses Codex directly from the Microsoft Store installation. Windows must allow the bundled Node executable to run. LCU caches its installer ZIP and checksum for offline updates to the host.
+Run as your normal WSL account. `install` builds the pinned release without registering any agent. Keep the PATH line in your shell profile or use `./bin/lcu-wsl` from the checkout. The installed command and Node must be executable in your client's environment.
 
-### Verify the installation
+**Migrating from lcu-wsl-omp?** Keep your existing installation. Use `./bin/lcu-wsl update` instead of `install`, then run `setup` for each desired client. The old `refresh-wsl-omp.sh` is replaced by the commands below. Existing links and the `%LOCALAPPDATA%\LCU-OMP-WSL` prefix are retained. The bridge uses its own `codex-home` under that prefix, not your Codex home.
 
-Restart OMP and check that both `js` and `js_reset` appear:
+## Connect clients
+
+### Oh My Pi
 
 ```sh
-omp render-system --tool js --tool js_reset
+lcu-wsl setup --agent omp
+# Optional: link another profile separately.
+OMP_PROFILE=work lcu-wsl setup --agent omp
 ```
 
-Chrome mode is enabled. Install and authorize the official Chrome extension separately. The manager does not change browser permissions or grant app approvals.
+Restart OMP. Check `omp render-system --tool js --tool js_reset`. The native plugin prepares the Store host before connecting; `omp usage --json` skips that work.
 
-## Updates
-
-| What changed? | What to do |
-| --- | --- |
-| Microsoft Store updated Codex | [Start OMP normally](#after-a-codex-store-update). |
-| LCU published a new release | [Run `--update`](#update-lcu). |
-| This repository changed | [Update the manager](#update-the-manager). |
-
-### After a Codex Store update
-
-On startup, OMP checks the registered Codex version and actual installation path before connecting to LCU. If either changed, the bridge verifies the cached ZIP and rebuilds the host locally. It does not contact GitHub or npm. The first launch may take longer. Concurrent launches share a lock so only one rebuild runs.
-
-Start through OMP or this manager. Running the generated `lcu.cmd` directly bypasses the check. `omp usage --json` skips the check and does not open a Computer Use session.
-
-### Update LCU
-
-Install and authenticate the [GitHub CLI](https://cli.github.com/) in WSL. Close active LCU sessions, then run this from the repository directory:
+### Antigravity CLI
 
 ```sh
-./scripts/refresh-wsl-omp.sh --update
+lcu-wsl setup --agent agy
 ```
 
-`--update` selects the latest stable upstream release and refuses downgrades. If LCU is current and its cached ZIP is valid, the manager skips the build and refreshes the profile link. Otherwise it builds LCU, runs the Windows checks and verifies both MCP tools. Restart OMP and [verify the installation](#verify-the-installation).
+Restart agy. The [upstream relay and hooks](https://github.com/amontlabs/lcu/blob/v0.17.2/docs/ADAPTERS.md#antigravity) run in WSL. Setup registers `lcu` in `~/.gemini/config/mcp_config.json` and `~/.gemini/config/hooks.json`, shared by Antigravity CLI, App and IDE. It refuses conflicting entries. Do not also register the generic server in the same client.
 
-If validation fails, the manager restores the previous launcher and release selection. It cannot recover an old Store package that Windows removed. If the Store app is missing, reinstall it first. If the host layout is incompatible, a newer LCU release may be required.
-
-### Update the manager
-
-From the repository directory on `main`, pull the scripts and [update LCU](#update-lcu) in one step:
+### Other MCP clients
 
 ```sh
-git pull --ff-only && ./scripts/refresh-wsl-omp.sh --update
+lcu-wsl setup --agent mcp
 ```
 
-## Manage profiles and disk space
+Merge the printed JSON into your client's MCP settings. It runs `lcu-wsl mcp` using an absolute path. No client file is edited. For Chrome, change `args` to `["mcp", "--chrome"]`. The [generic relay](https://github.com/amontlabs/lcu/blob/v0.17.2/docs/ADAPTERS.md#plain-mcp-clients-lcu-mcp) treats the connection as one turn by default. Use a client that passes initialization instructions and supports MCP form elicitation.
+
+**Permissions:** OMP and agy request Chrome mode. Install and authorize the official extension separately. Setup never grants app or site access. Some agy versions cancel approval forms. If a prompt cannot be shown, access may fail even when both tools are listed. Use a client that can show it; do not bypass approvals. Real Windows desktop interaction with these WSL relays is not verified.
+
+## Manage the shared installation
 
 ```sh
-# Link another OMP profile without fetching LCU.
-OMP_PROFILE=work ./scripts/refresh-wsl-omp.sh --link-only
-
-# Check the Windows runtime, including window enumeration.
-./scripts/refresh-wsl-omp.sh --doctor
-
-# After checking the update, close all LCU sessions before reclaiming disk space.
-./scripts/refresh-wsl-omp.sh --prune
+lcu-wsl status                 # current OMP profile, agy and generic launcher
+lcu-wsl doctor                 # MCP handshake and Windows readiness
+lcu-wsl doctor --agent agy     # also check registration (omp or agy)
+lcu-wsl doctor --agent mcp     # check through the generic relay
+lcu-wsl unlink --agent agy     # or omp for the current profile
+lcu-wsl update                 # latest stable LCU; requires authenticated gh
+lcu-wsl prune                  # close all LCU sessions first
 ```
 
-Profiles share the Windows runtime and `%LOCALAPPDATA%\LCU-OMP-WSL\codex-home`. Each has its own plugin link. Re-link other profiles after an LCU upgrade to use the matching adapter.
+Remove generic MCP entries in the client itself. `status` cannot see those registrations. Diagnostics do not approve apps or prove that the client can display prompts.
 
-Older LCU releases stay on disk until you run `--prune`. It keeps the current Windows release and any WSL adapters still referenced by profiles in `~/.local/share/lcu/omp`. It leaves the Store app, Codex home and browser data untouched.
+- **Store change:** start the client normally. Before launching Windows, the bridge checks the actual app version and path. A shared lock serializes offline host refresh from the verified cached ZIP. Running `lcu.cmd` directly bypasses this. If needed, run `doctor` first to avoid a client startup timeout.
+- **LCU change:** close sessions and run `update`. It refuses downgrades, skips a current verified build and restores the previous Windows selectors on failed host validation. It cannot recover a removed Store app. Re-run `setup` for agy and each OMP profile to pick up new adapters, then restart. Generic MCP follows the selected release automatically.
+- **Manager change:** run `git pull --ff-only && ./bin/lcu-wsl update` in the checkout.
+- **Cleanup:** `prune` keeps the current Windows release and WSL adapters referenced by OMP packages or Antigravity configuration. It leaves the Store app, Codex home and browser data alone.
 
-## Source builds
+## Source builds and checks
 
-Upstream does not publish a Windows ZIP yet. [The build script](scripts/build-windows.sh) defaults to a known release tag. It applies the pinned [Windows CLI getter fix](https://github.com/amontlabs/lcu/pull/111), [inlined native-pipe host fix](https://github.com/amontlabs/lcu/pull/116) and [Store installation support](https://github.com/CandySunPlus/lcu-wsl-omp/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda) when absent. If upstream changes conflict with these patches, the build stops before installation.
+[The build script](scripts/build-windows.sh) applies the pinned [Windows CLI getter fix](https://github.com/amontlabs/lcu/pull/111), [inlined native-pipe host fix](https://github.com/amontlabs/lcu/pull/116) and [Store installation support](https://github.com/CandySunPlus/lcu-wsl/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda) when absent. Conflicts stop the build before installation.
 
-Run `node --test tests/*.test.mjs` for the local safety checks. `bash scripts/build-windows.sh "$(mktemp -d)"` builds and verifies the Windows ZIP without installing anything. Keep installation and desktop checks in a disposable Windows/WSL environment.
+Run `node --test tests/*.test.mjs` for safety checks. To include isolated integration tests, install OMP and set `LCU_UPSTREAM` to a v0.17.2 LCU checkout with `npm ci --prefix adapters` completed there. `bash scripts/build-windows.sh "$(mktemp -d)"` builds and verifies the Windows ZIP without installation. Only exercise installation, cleanup and desktop checks in a disposable Windows/WSL environment.

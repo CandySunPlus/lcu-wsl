@@ -12,6 +12,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: for script in scripts/*.sh; do bash -n "$script"; done
+      - run: for script in bin/lcu-wsl scripts/*.sh; do bash -n "$script"; done
       - run: node --test tests/*.test.mjs
       - run: bash scripts/build-windows.sh "$RUNNER_TEMP/dist"
