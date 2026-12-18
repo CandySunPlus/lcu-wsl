@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1280" height="720" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-labelledby="architecture-update-title architecture-update-desc" id="architecture-update-root">
+<title id="architecture-update-title">LCU 更新、校验、回滚与首次迁移时序</title>
+<desc id="architecture-update-desc">管理器校验新宿主及缓存，失败时恢复 Windows 选择，成功时切换 WSL 链接并迁移已有的受管注册。</desc>
+<defs>
+      <style>#architecture-update-root { --paper:#f5f5f5; --ink:#2d3142; --muted:#4f5d75; --accent:#bf4520; --rule:#bfc0c0;
+  --sans:Geist,'Microsoft YaHei','PingFang SC',sans-serif; --mono:'Geist Mono','Microsoft YaHei',monospace }
+      #architecture-update-root { color: var(--ink); }
+      #architecture-update-root header, #architecture-update-root section { border-top:1px solid var(--rule); padding:24px 0 }
+      #architecture-update-root code, #architecture-update-root small { font:500 13px var(--mono) }
+      #architecture-update-root small { color:var(--accent); letter-spacing:.12em }
+      #architecture-update-root .figure { width:100%; overflow-x:auto; margin:20px 0 }
+      #architecture-update-root text { font:600 12px var(--sans); fill:var(--ink); text-anchor:middle }
+      #architecture-update-root .tech, #architecture-update-root .tag, #architecture-update-root .msg { font:500 9px var(--mono); fill:var(--muted) }
+      #architecture-update-root .tag, #architecture-update-root .msg { font-size:8px; letter-spacing:.08em }
+      #architecture-update-root .box, #architecture-update-root .actor { fill:#f5f5f5; stroke:#4f5d75; stroke-width:1.2 }
+      #architecture-update-root .zone { fill:none; stroke:#5a6580; stroke-dasharray:5 4 }
+      #architecture-update-root .focus { fill:rgba(191,69,32,.08); stroke:#bf4520; stroke-width:2 }
+      #architecture-update-root .route, #architecture-update-root .reply, #architecture-update-root .success { fill:none; stroke:#4f5d75; stroke-width:1.6 }
+      #architecture-update-root .reply { stroke-dasharray:5 4 }
+      #architecture-update-root .success { stroke:#bf4520; stroke-width:2 }
+      #architecture-update-root .life { stroke:#5a6580; stroke-dasharray:4 4 }
+      #architecture-update-root .active { fill:#ececec; stroke:#4f5d75; stroke-width:.8 }
+      #architecture-update-root .legend { font-weight:400; text-anchor:start; fill:#4f5d75 }
+      @media print {
+#architecture-update-root section { break-inside:avoid }
+}</style>
+<marker id="architecture-update-seq" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#4f5d75"/></marker>
+<marker id="architecture-update-publish" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#bf4520"/></marker>
+</defs>
+<rect width="1280" height="720" fill="#f5f5f5"/>
+<rect x="40" y="316" width="1200" height="312" rx="4" fill="none" stroke="#bfc0c0"/>
+<rect x="40" y="316" width="48" height="20" rx="2" fill="#ececec" stroke="#bfc0c0"/><text x="64" y="330" class="tag">ALT</text>
+<path d="M48 440H1232" stroke="#bfc0c0" stroke-dasharray="4 3"/>
+<text x="104" y="364">[ 校验失败 ]</text><text x="104" y="468">[ 校验通过 ]</text>
+<path class="life" d="M192 88V640 M492 88V640 M792 88V640 M1092 88V640"/>
+<g class="active"><rect x="188" y="132" width="8" height="56"/><rect x="488" y="108" width="8" height="504"/><rect x="788" y="240" width="8" height="52"/><rect x="1088" y="548" width="8" height="52"/></g>
+<g marker-end="url(#architecture-update-seq)">
+<path class="route" d="M488 132H196"/><path class="reply" d="M196 188H488"/>
+<path class="route" d="M496 240H788"/><path class="reply" d="M788 292H496"/>
+<path class="route" d="M488 396H192"/><path class="route" d="M496 548H1088"/>
+<path class="reply" d="M1088 600H496"/>
+</g>
+<path class="success" d="M496 492H792" marker-end="url(#architecture-update-publish)"/>
+<g fill="#f5f5f5">
+<rect x="248" y="100" width="188" height="24"/><rect x="248" y="156" width="188" height="24"/>
+<rect x="548" y="208" width="188" height="24"/><rect x="548" y="260" width="188" height="24"/>
+<rect x="248" y="364" width="184" height="24"/><rect x="552" y="460" width="184" height="24"/>
+<rect x="840" y="516" width="200" height="24"/><rect x="840" y="568" width="200" height="24"/>
+</g>
+<text x="342" y="116">安装已校验的 ZIP</text><text x="342" y="172">返回新版本路径</text>
+<text x="642" y="224">握手并准备缓存</text><text x="642" y="276">返回校验结果</text>
+<text x="340" y="380">恢复旧启动器与选择</text><text x="644" y="476" style="fill:#bf4520">原子切换 CURRENT</text>
+<text x="940" y="532">检查并迁移受管旧入口</text><text x="940" y="584">已注册或跳过</text>
+<g class="actor"><rect x="84" y="24" width="216" height="64" rx="6"/><rect x="384" y="24" width="216" height="64" rx="6"/><rect x="684" y="24" width="216" height="64" rx="6"/><rect x="984" y="24" width="216" height="64" rx="6"/></g>
+<text x="192" y="52">Windows 安装器</text><text class="tech" x="192" y="72">current.json</text>
+<text x="492" y="52">更新管理器</text><text class="tech" x="492" y="72">lcu-wsl update</text>
+<text x="792" y="52">WSL 适配层</text><text class="tech" x="792" y="72">js + js_reset / current</text>
+<text x="1092" y="52">上游注册工具</text><text class="tech" x="1092" y="72">OMP / agy</text>
+<path d="M32 652H1248" stroke="#bfc0c0"/>
+<path d="M56 684H100" class="route" marker-end="url(#architecture-update-seq)"/><text class="legend" x="116" y="688">调用</text>
+<path d="M336 684H380" class="reply" marker-end="url(#architecture-update-seq)"/><text class="legend" x="396" y="688">返回</text>
+<path d="M616 684H660" class="success" marker-end="url(#architecture-update-publish)"/><text class="legend" x="676" y="688">发布新入口</text>
+<rect x="940" y="676" width="8" height="16" class="active"/><text class="legend" x="964" y="688">处理期间</text>
+</svg>

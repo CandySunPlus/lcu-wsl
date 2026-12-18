@@ -1,6 +1,6 @@
 # 在 WSL 中使用 LCU
 
-[English](README.md) | 简体中文 | [架构与更新时序图（下载后用浏览器打开）](docs/architecture.html)
+[English](README.md) | 简体中文 | [架构与更新时序图](docs/architecture.md)
 
 让 WSL 里的 Oh My Pi（OMP）、Antigravity CLI（`agy`）和其他 stdio MCP 客户端操作 Windows 桌面。只需安装一份 Windows [LCU](https://github.com/amontlabs/lcu)，各客户端独立启动 MCP 连接。适配器、传输和宿主均由上游提供。Windows 支持仍属实验性质。会话虽然独立，但同时操作同一桌面仍可能互相干扰。
 

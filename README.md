@@ -1,6 +1,6 @@
 # LCU for WSL
 
-English | [简体中文](README.zh-CN.md) | [Architecture and update sequence (Chinese HTML)](docs/architecture.html)
+English | [简体中文](README.zh-CN.md) | [Architecture and update sequence (中文)](docs/architecture.md)
 
 Use the Windows desktop from Oh My Pi (OMP), Antigravity CLI (`agy`) or another stdio MCP client in WSL. Clients share one Windows [LCU](https://github.com/amontlabs/lcu) installation, not a running MCP connection. LCU supplies the adapters, transport and host. Windows support is experimental. Independent sessions can still interfere on the same desktop.
 
