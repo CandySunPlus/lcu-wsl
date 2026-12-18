@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'HELP'
-Usage: lcu-wsl install | update | status | prune
+Usage: lcu-wsl install | update [--rebuild] | status | prune
        lcu-wsl setup --agent omp|agy|mcp
        lcu-wsl unlink --agent omp|agy
        lcu-wsl doctor [--agent omp|agy|mcp]
@@ -20,7 +20,8 @@ agent=''
 chrome=()
 case $action in
   help|-h|--help) usage; exit ;;
-  install|update|status|prune) (( $# == 1 )) || fail 'Unexpected argument.' ;;
+  install|status|prune) (( $# == 1 )) || fail 'Unexpected argument.' ;;
+  update) [[ $# == 1 || ( $# == 2 && $2 == --rebuild ) ]] || fail 'Expected only --rebuild.' ;;
   setup|unlink|doctor)
     if [[ $action != doctor || $# != 1 ]]; then
       [[ $# == 3 && $2 == --agent ]] || fail 'Expected --agent omp|agy|mcp.'
@@ -45,20 +46,25 @@ data=$HOME/.local/share/lcu/omp-wsl
 mkdir -p -m 700 -- "$data"
 exec 9>"$data/.refresh.lock"
 flock -w 300 9 || fail 'Timed out waiting for another WSL refresh.'
-if [[ $action == unlink || $action == status ]]; then
+if [[ $action == unlink ]]; then
   exec node "$here/adapter.mjs" "$action" "$agent"
 fi
 
 system32=/mnt/c/Windows/System32
 powershell=$(command -v powershell.exe || echo "$system32/WindowsPowerShell/v1.0/powershell.exe")
 cmd=$(command -v cmd.exe || echo "$system32/cmd.exe")
-for tool in "$powershell" "$cmd" wslpath node; do
-  command -v "$tool" >/dev/null || fail "Missing WSL prerequisite: $tool"
-done
 pswin() { "$powershell" -NoProfile -NonInteractive "$@" </dev/null; }
 winpath() { pswin -Command "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Write($1)"; }
-win_prefix=$(winpath '(Join-Path $env:LOCALAPPDATA "LCU-OMP-WSL")')
-prefix=$(wslpath -u "$win_prefix")
+if ! win_prefix=$(winpath '(Join-Path $env:LOCALAPPDATA "LCU-OMP-WSL")') || ! prefix=$(wslpath -u "$win_prefix"); then
+  [[ $action == status ]] || fail 'Cannot resolve the Windows LCU directory. Check WSL interop.'
+  prefix=''
+fi
+if [[ $action == status ]]; then
+  exec node "$here/adapter.mjs" status "$prefix"
+fi
+for tool in "$cmd" node; do
+  command -v "$tool" >/dev/null || fail "Missing WSL prerequisite: $tool"
+done
 paths=("$prefix" "$win_prefix" "$cmd" "$powershell")
 manage() { node "$here/adapter.mjs" "$1" "${paths[@]}" "${@:2}" </dev/null; }
 lcu() {
@@ -99,7 +105,7 @@ case $action in
     if [[ $action == update ]]; then
       command -v gh >/dev/null || fail 'Install GitHub CLI (gh) for update.'
       tag=$(gh release view --repo amontlabs/lcu --json tagName --jq .tagName)
-      plan=$(manage plan "$tag")
+      plan=$(manage plan "$tag" "${2-}")
       if [[ $plan == current ]]; then
         manage install
         lcu --version

@@ -52,12 +52,13 @@ Merge the printed JSON into your client's MCP settings. It runs `lcu-wsl mcp` us
 ## Manage the shared installation
 
 ```sh
-lcu-wsl status                 # current OMP profile, agy and generic launcher
+lcu-wsl status                 # installed build, patches and client links
 lcu-wsl doctor                 # MCP handshake and Windows readiness
 lcu-wsl doctor --agent agy     # also check registration (omp or agy)
 lcu-wsl doctor --agent mcp     # check through the generic relay
 lcu-wsl unlink --agent agy     # or omp for the current profile
 lcu-wsl update                 # latest stable LCU; requires authenticated gh
+lcu-wsl update --rebuild       # force a fresh build, still refuse downgrades
 lcu-wsl prune                  # close all LCU sessions first
 ```
 
@@ -69,6 +70,10 @@ Remove generic MCP entries in the client itself. `status` cannot see those regis
 - **Cleanup:** `prune` keeps the current Windows release and WSL adapters referenced by OMP packages or Antigravity configuration. It leaves the Store app, Codex home and browser data alone.
 
 ## Source builds and checks
+
+`status` reports the installed upstream tag and commit, build fingerprint and each patch (`applied` or `included` in the source already). The record travels with the cached ZIP across offline Store refreshes. An older installation without a record reports unknown provenance; the next `update` rebuilds it once.
+
+To use a reviewed fork fix before an upstream release, edit [the ordered patch list](scripts/patches.json) in the checkout, then run `./bin/lcu-wsl update`. Give each entry a purpose, GitHub repository, full commit SHA and literal file markers under `contains`. All markers must be present to skip the patch, and all must be present after applying it. Changes to pins, order or markers trigger a rebuild even at the same LCU version. The installed command uses its own copy of the list, not uninstalled edits in your checkout.
 
 [The build script](scripts/build-windows.sh) applies the pinned [Windows CLI getter fix](https://github.com/amontlabs/lcu/pull/111), [inlined native-pipe host fix](https://github.com/amontlabs/lcu/pull/116) and [Store installation support](https://github.com/CandySunPlus/lcu-wsl/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda) when absent. Conflicts stop the build before installation.
 

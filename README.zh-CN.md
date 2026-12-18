@@ -53,12 +53,13 @@ lcu-wsl setup --agent mcp
 ## 维护共享安装
 
 ```sh
-lcu-wsl status                 # 当前 OMP 配置、agy 和通用启动器
+lcu-wsl status                 # 已安装的构建来源、补丁和客户端关联
 lcu-wsl doctor                 # MCP 握手及 Windows 就绪检查
 lcu-wsl doctor --agent agy     # 额外检查客户端注册，也可指定 omp
 lcu-wsl doctor --agent mcp     # 通过通用 Relay 检查工具
 lcu-wsl unlink --agent agy     # 指定 omp 则解除当前 OMP 配置的关联
 lcu-wsl update                 # 最新稳定版 LCU，需安装并登录 gh
+lcu-wsl update --rebuild       # 强制重新构建，仍然拒绝降级
 lcu-wsl prune                  # 先关闭所有 LCU 会话
 ```
 
@@ -70,6 +71,10 @@ lcu-wsl prune                  # 先关闭所有 LCU 会话
 - **清理**：`prune` 保留当前 Windows 版本及 OMP 插件包或 Antigravity 配置仍引用的 WSL 适配器。不修改商店应用、Codex 主目录或浏览器数据。
 
 ## 从源码构建与检查
+
+`status` 显示已安装的上游版本和提交、构建指纹以及每项补丁的结果：`applied` 表示此次构建应用了补丁，`included` 表示源码已包含修复。商店离线适配时随缓存 ZIP 保留原始记录。没有记录的旧安装会显示来源未知，下次 `update` 会重建一次。
+
+如需在上游发版前使用 Fork 修复，在仓库中编辑[有序补丁清单](scripts/patches.json)，再执行 `./bin/lcu-wsl update`。每项填写用途、GitHub 仓库、完整提交 SHA 和 `contains` 中各文件应包含的文本。全部标志已存在时跳过补丁，应用后也会检查全部标志。即使 LCU 版本相同，更换提交、调整顺序或修改标志都会触发重建。已安装的命令使用自己的清单副本，不会读取仓库中尚未安装的改动。
 
 [构建脚本](scripts/build-windows.sh)按需应用固定的 [Windows CLI 路径获取修复](https://github.com/amontlabs/lcu/pull/111)、[内联 native-pipe 宿主修复](https://github.com/amontlabs/lcu/pull/116)和[商店版安装支持](https://github.com/CandySunPlus/lcu-wsl/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda)。补丁冲突时会在安装前停止。
 

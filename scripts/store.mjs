@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildInfo, fingerprint } from './build.mjs';
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -32,7 +33,7 @@ function validBundle(path) {
   return existsSync(path) && existsSync(`${path}.sha256`) && digest(path) === readFileSync(`${path}.sha256`, 'utf8').trim();
 }
 
-export function updateNeeded(active, tag) {
+export function updateNeeded(active, tag, rebuild = false) {
   if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error('Expected a stable LCU version.');
   if (!active) return true;
   const installed = active.release.split('-')[0].split('.').map(Number);
@@ -41,7 +42,9 @@ export function updateNeeded(active, tag) {
     if (installed[i] > requested[i]) throw new Error('Refusing to downgrade LCU.');
     if (installed[i] < requested[i]) return true;
   }
-  return !isStore(active.descriptor) || !validBundle(join(active.selected, 'wsl.zip'));
+  const bundle = join(active.selected, 'wsl.zip');
+  return rebuild || !isStore(active.descriptor) ||
+    buildInfo(bundle, tag)?.fingerprint !== fingerprint(tag) || !validBundle(bundle);
 }
 
 export function launchCommand([prefix, windowsPrefix, cmd], chrome = true) {
@@ -128,7 +131,17 @@ export async function ensureStore(paths, bundle, link) {
     if (!matches(active.descriptor, current)) throw new Error('LCU did not select the registered Store package.');
     const cached = join(active.selected, 'wsl.zip');
     copyFileSync(bundle, cached);
-    writeFileSync(`${cached}.sha256`, digest(cached));
+    const sha256 = digest(cached);
+    writeFileSync(`${cached}.sha256`, sha256);
+    // Offline Store refresh must carry the original receipt, not today's patch plan.
+    const receipt = `${bundle}.build.json`;
+    if (existsSync(receipt)) {
+      const info = json(receipt);
+      if (info.sha256 !== sha256 || info.tag !== `v${active.release.split('-')[0]}`) {
+        throw new Error('LCU build record does not match the selected release.');
+      }
+      copyFileSync(receipt, `${cached}.build.json`);
+    }
     await checkTools(active.selected, launchCommand(paths), prefix);
     await link?.(active);
   });

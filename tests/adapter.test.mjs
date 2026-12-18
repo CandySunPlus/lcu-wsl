@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { matches, selection, updateNeeded, withRollback } from '../scripts/store.mjs';
+import { applyPatches, fingerprint } from '../scripts/build.mjs';
+import patches from '../scripts/patches.json' with { type: 'json' };
 
 const script = fileURLToPath(new URL('../scripts/adapter.mjs', import.meta.url));
 const windows = 'C:\\Local App Data\\LCU-OMP-WSL';
@@ -75,12 +77,28 @@ test('Store updates and volume moves trigger adaptation, but path case changes d
   assert.equal(matches({ ...descriptor, app_source: undefined }, registered), false);
 });
 
-test('update skips a usable stable install, repairs a bad cache, and never downgrades', t => {
-  const { prefix } = fixture(t);
+function cachedBuild(t, plan = patches) {
+  const { prefix, save } = fixture(t);
   const active = selection(prefix);
   const zip = join(active.selected, 'wsl.zip');
+  const sha256 = createHash('sha256').update('archive').digest('hex');
   writeFileSync(zip, 'archive');
-  writeFileSync(`${zip}.sha256`, createHash('sha256').update('archive').digest('hex'));
+  writeFileSync(`${zip}.sha256`, sha256);
+  const tag = 'v0.17.0';
+  const info = { tag, repo: 'amontlabs/lcu', commit: 'b'.repeat(40), sha256, fingerprint: fingerprint(tag, plan),
+    patches: plan.map((patch, i) => ({ ...patch, result: i === 0 ? 'included' : 'applied' })) };
+  const receipt = `${zip}.build.json`;
+  save(receipt, info);
+  const manage = (...args) => spawnSync(process.execPath, [script, ...args], {
+    env: { HOME: join(prefix, '..'), PATH: '' }, encoding: 'utf8',
+  });
+  return { active, zip, receipt, info, manage, prefix };
+}
+
+test('update skips a usable stable install, repairs a bad cache, and never downgrades', t => {
+  const { active, zip, manage, prefix } = cachedBuild(t);
+  assert.equal(manage('plan', prefix, windows, 'cmd', 'ps', 'v0.17.0', '--rebuild').stdout.trim(), 'build');
+  assert.throws(() => updateNeeded(active, 'v0.9.9', true), /downgrade/);
   assert.equal(updateNeeded(active, 'v0.17.0'), false);
   assert.equal(updateNeeded(active, 'v0.17.1'), true);
   assert.equal(updateNeeded(null, 'v0.17.0'), true);
@@ -88,6 +106,36 @@ test('update skips a usable stable install, repairs a bad cache, and never downg
   assert.throws(() => updateNeeded(active, 'v0.18.0-beta'), /stable/);
   writeFileSync(zip, 'corrupt');
   assert.equal(updateNeeded(active, 'v0.17.0'), true);
+});
+
+test('same-version update detects changed fork pins; status reports the installed plan', t => {
+  const old = patches.map(p => p.repo === 'CandySunPlus/lcu' ? { ...p, commit: 'c'.repeat(40) } : p);
+  const { active, manage, prefix } = cachedBuild(t, old);
+  assert.equal(updateNeeded(active, 'v0.17.0'), true);
+  const status = manage('status', prefix);
+  assert.equal(status.status, 0, status.stderr);
+  assert.match(status.stdout, /patch plan changed/);
+  assert.match(status.stdout, /included: Windows CLI getter/);
+  assert.match(status.stdout, /applied: Inlined native-pipe host \(CandySunPlus\/lcu@c{40}\)/);
+});
+
+test('legacy, corrupt and mismatched records do not claim the current patches', t => {
+  const { active, manage, prefix, receipt, info } = cachedBuild(t);
+  for (const record of [JSON.stringify({ ...info, sha256: '0'.repeat(64) }), '{', null]) {
+    if (record === null) rmSync(receipt);
+    else writeFileSync(receipt, record);
+    assert.equal(updateNeeded(active, info.tag), true);
+    assert.match(manage('status', prefix).stdout, /provenance unknown/);
+  }
+});
+
+test('a fix already provided by upstream skips its fork fetch even without a git checkout', t => {
+  const { prefix } = fixture(t);
+  mkdirSync(join(prefix, 'lcu'));
+  writeFileSync(join(prefix, 'lcu/file.mjs'), 'export const fixed = true;');
+  const patch = { repo: 'example/lcu', commit: 'd'.repeat(40), contains: { 'lcu/file.mjs': 'fixed = true' } };
+  assert.equal(applyPatches(prefix, [patch])[0].result, 'included');
+  assert.throws(() => applyPatches(prefix, [{ ...patch, commit: 'main' }]), /Invalid patch/);
 });
 
 test('a failed compatibility check restores the launcher and original selection', async t => {

@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as agy from './agy.mjs';
 import * as omp from './omp.mjs';
+import { buildInfo, fingerprint } from './build.mjs';
 import { checkTools, ensureStore, isStore, launchCommand, selection, updateNeeded } from './store.mjs';
 
 const [action, ...args] = process.argv.slice(2);
@@ -23,7 +24,7 @@ function publishManager() {
   const stage = mkdtempSync(join(data, '.manager-'));
   try {
     for (const dir of ['scripts', 'bin']) mkdirSync(join(data, dir), { recursive: true });
-    for (const file of ['build-windows.sh', 'store.mjs', 'omp.mjs', 'agy.mjs', 'mcp.mjs', 'adapter.mjs', 'lcu-wsl']) {
+    for (const file of ['build-windows.sh', 'patches.json', 'build.mjs', 'store.mjs', 'omp.mjs', 'agy.mjs', 'mcp.mjs', 'adapter.mjs', 'lcu-wsl']) {
       const name = join(file === 'lcu-wsl' ? 'bin' : 'scripts', file);
       copyFileSync(join(root, name), join(stage, file));
       renameSync(join(stage, file), join(data, name));
@@ -93,7 +94,23 @@ async function configure(active) {
   console.log(`Linked ${agent} with Chrome. Restart the client.`);
 }
 
+function showBuild() {
+  if (!prefix) return console.log('Windows LCU: unavailable');
+  if (!existsSync(join(prefix, 'current.json'))) return console.log('Windows LCU: not installed');
+  const { release, selected } = selection(prefix);
+  console.log(`Windows LCU: ${release}`);
+  const info = buildInfo(join(selected, 'wsl.zip'), `v${release.split('-')[0]}`);
+  if (!info) return console.log('Build provenance unknown. Run lcu-wsl update to rebuild.');
+  console.log(`Source: ${info.repo} ${info.tag} @ ${info.commit}`);
+  const changed = info.fingerprint !== fingerprint(info.tag);
+  console.log(`Build: ${info.fingerprint}${changed ? ' (patch plan changed; run update)' : ''}`);
+  for (const { purpose, repo, commit, result } of info.patches) {
+    console.log(`  ${result}: ${purpose} (${repo}@${commit})`);
+  }
+}
+
 if (action === 'status') {
+  showBuild();
   for (const [name, agent] of Object.entries(agents)) {
     console.log(`${name}: ${await agent.status(ctx) ? 'linked' : 'not linked'}`);
   }
@@ -102,7 +119,7 @@ if (action === 'status') {
   await agents[args[0]].unlink(ctx);
 } else if (action === 'plan') {
   const active = existsSync(join(prefix, 'current.json')) ? selection(prefix) : null;
-  console.log(updateNeeded(active, args[4]) ? 'build' : 'current');
+  console.log(updateNeeded(active, args[4], args[5] === '--rebuild') ? 'build' : 'current');
 } else if (action === 'prune') {
   if (!isStore(selection(prefix).descriptor)) throw new Error('Expected a Store installation.');
   await prune();
