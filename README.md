@@ -12,16 +12,15 @@ Use Windows 11 x64 with the official `OpenAI.Codex` Store app installed for your
 git clone https://github.com/CandySunPlus/lcu-wsl.git
 cd lcu-wsl
 ./bin/lcu-wsl install
-export PATH="$HOME/.local/share/lcu/wsl/bin:$PATH"
 ```
 
-Run as your normal WSL account. `install` builds the pinned release without registering any agent. Keep the PATH line in your shell profile or use `./bin/lcu-wsl` from the checkout. The installed command and Node must be executable in your client's environment.
+Run as your normal WSL account. `install` builds the pinned release without registering any agent. `install` and `update` create `~/.local/bin/lcu-wsl` if missing, without replacing existing files or links or editing shell profiles. If `~/.local/bin` is on PATH and the name is free, use `lcu-wsl` directly. Otherwise use `~/.local/share/lcu/wsl/bin/lcu-wsl`. Node must be available to your client.
 
 ### Upgrade an existing installation
 
 Close all LCU sessions. From the updated checkout, run `./bin/lcu-wsl update` instead of `install`. It moves `~/.local/share/lcu/omp-wsl` to `~/.local/share/lcu/wsl` and `%LOCALAPPDATA%\LCU-OMP-WSL` to `%LOCALAPPDATA%\LCU-WSL`, including the isolated `codex-home`, cached ZIP and releases. No Store app or browser permissions are changed. If both names exist on either side, the command stops rather than merging them.
 
-The current OMP profile and agy are relinked automatically when their registrations match the old managed entries. Before restarting other OMP profiles, run `OMP_PROFILE=work ./bin/lcu-wsl update` once per profile. Replace the old PATH entry with the one above. For externally managed MCP settings, use `./bin/lcu-wsl setup --agent mcp` to get the new absolute command and keep your existing arguments.
+The current OMP profile and agy are relinked automatically when their registrations match the old managed entries. Before restarting other OMP profiles, run `OMP_PROFILE=work ./bin/lcu-wsl update` once per profile. For externally managed MCP settings, use `./bin/lcu-wsl setup --agent mcp` to get the new absolute command and keep your existing arguments.
 
 ## Connect clients
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -49,6 +49,42 @@ echo "$*" >> "$HOME/launches"
 exec node "$HOME/fixture.mjs"`);
   return { env, run, prefix, home, release, data, adapter, load, save };
 }
+
+test('install and update expose a runnable command without replacing user files or links', { skip: !upstream }, t => {
+  const { home, env, prefix, data } = fixture(t);
+  const manage = action => {
+    const result = spawnSync(process.execPath, [resolve(import.meta.dirname, '../scripts/adapter.mjs'),
+      action, prefix, 'C:\\LCU', join(home, 'cmd.exe'), join(home, 'powershell.exe')], { env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stderr;
+  };
+  const bin = join(home, '.local/bin');
+  const link = join(bin, 'lcu-wsl');
+  const launcher = join(data, 'bin/lcu-wsl');
+  env.PATH = `${bin}:${env.PATH}`;
+  manage('install');
+  assert.equal(readlinkSync(link), launcher);
+  assert.match(execFileSync('lcu-wsl', ['status'], { env, encoding: 'utf8' }), /Windows LCU: 0\.17\.2-/);
+  const original = lstatSync(link);
+  assert.equal(manage('update'), '');
+  assert.equal(lstatSync(link).ctimeMs, original.ctimeMs);
+  rmSync(link);
+  manage('update');
+  assert.equal(readlinkSync(link), launcher);
+  rmSync(link);
+  writeFileSync(link, 'personal');
+  assert.match(manage('install'), /Keeping existing/);
+  assert.equal(readFileSync(link, 'utf8'), 'personal');
+  rmSync(link);
+  symlinkSync('missing', link);
+  manage('update');
+  assert.equal(readlinkSync(link), 'missing');
+  writeFileSync(join(bin, 'missing'), 'other');
+  manage('update');
+  assert.equal(readlinkSync(link), 'missing');
+  assert.equal(readFileSync(link, 'utf8'), 'other');
+  for (const rc of ['.bashrc', '.zshrc']) assert.equal(existsSync(join(home, rc)), false);
+});
 
 // Run the shipped upstream relays against LCU's contract fixture, never a desktop.
 test('independent agy and generic sessions share the install, not stdio or the refresh lock', { skip: !upstream, timeout: 20000 }, async t => {
@@ -172,6 +208,7 @@ exec node "$HOME/fixture.mjs"`);
   assert.ok(existsSync(old) && existsSync(windows));
   rmSync(join(home, 'busy'));
   assert.ok(update().includes(join(home, 'LCU-WSL')));
+  assert.equal(readlinkSync(join(home, '.local/bin/lcu-wsl')), join(data, 'bin/lcu-wsl'));
   assert.equal(existsSync(old), false);
   assert.equal(existsSync(windows), false);
   assert.equal(readFileSync(join(home, 'LCU-WSL/codex-home/state'), 'utf8'), 'preserve');

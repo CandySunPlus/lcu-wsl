@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as agy from './agy.mjs';
 import * as omp from './omp.mjs';
@@ -52,6 +52,23 @@ async function link(name) {
   const harness = await import(pathToFileURL(join(current, 'lcu/harness_setup.mjs')));
   await agents[name].setup({ ...ctx, adapter: current, harness });
   console.log(`Linked ${name} with Chrome. Restart the client.`);
+}
+
+function linkCommand() {
+  const bin = join(home, '.local/bin');
+  const path = join(bin, 'lcu-wsl');
+  try {
+    mkdirSync(bin, { recursive: true });
+    // Create exclusively: even a dangling link belongs to the user.
+    symlinkSync(launcher, path);
+  } catch (error) {
+    if (error.code === 'EEXIST' && error.syscall === 'symlink') {
+      if (lstatSync(path).isSymbolicLink() && resolve(bin, readlinkSync(path)) === launcher) return;
+      console.error(`Keeping existing ${path}. Use ${launcher} instead.`);
+      return;
+    }
+    console.error(`Could not create ${path}: ${error.message}. Use ${launcher} instead.`);
+  }
 }
 
 // Client registrations must survive moving or deleting the source checkout.
@@ -171,6 +188,7 @@ if (action === 'status') {
   });
   if (action === 'update') await migrate(data, paths, publish);
   else await publish();
+  if (action === 'install' || action === 'update') linkCommand();
   // Upstream rolls back each registration separately. Never undo a published
   // runtime under another client if migration fails; update can retry that link.
   if (action === 'update') {

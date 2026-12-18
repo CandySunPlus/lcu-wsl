@@ -13,16 +13,15 @@
 git clone https://github.com/CandySunPlus/lcu-wsl.git
 cd lcu-wsl
 ./bin/lcu-wsl install
-export PATH="$HOME/.local/share/lcu/wsl/bin:$PATH"
 ```
 
-以普通 WSL 用户身份执行。`install` 构建指定版本，不注册任何客户端。将 PATH 设置写入 shell 配置，或直接在仓库中使用 `./bin/lcu-wsl`。客户端运行环境需要能执行已安装的命令和 Node。
+以普通 WSL 用户身份执行。`install` 构建指定版本，不注册任何客户端。`install` 和 `update` 会自动补齐 `~/.local/bin/lcu-wsl` 软链接，不覆盖已有文件或链接，也不修改 Shell 配置。若 `~/.local/bin` 已在 PATH 中且没有同名冲突，直接使用 `lcu-wsl` 即可；否则可用 `~/.local/share/lcu/wsl/bin/lcu-wsl`。客户端运行环境需要能执行 Node。
 
 ### 已有安装如何迁移
 
 关闭所有 LCU 会话，在更新后的仓库中执行 `./bin/lcu-wsl update`，不要重新 `install`。命令会将 `~/.local/share/lcu/omp-wsl` 移到 `~/.local/share/lcu/wsl`，将 `%LOCALAPPDATA%\LCU-OMP-WSL` 移到 `%LOCALAPPDATA%\LCU-WSL`。独立的 `codex-home`、缓存 ZIP 和历史版本随目录保留，不改商店应用或浏览器权限。任一端新旧目录同时存在时，命令会停止，不会合并或覆盖。
 
-当前 OMP 配置和 agy 的受管注册自动迁移。其他 OMP 配置请在重新启动前分别执行一次 `OMP_PROFILE=work ./bin/lcu-wsl update`。将 shell 配置中的旧 PATH 改成上面的路径。若通用 MCP 客户端保存了旧绝对路径，执行 `./bin/lcu-wsl setup --agent mcp` 获取新命令，只替换 `command`，保留原参数。
+当前 OMP 配置和 agy 的受管注册自动迁移。其他 OMP 配置请在重新启动前分别执行一次 `OMP_PROFILE=work ./bin/lcu-wsl update`。若通用 MCP 客户端保存了旧绝对路径，执行 `./bin/lcu-wsl setup --agent mcp` 获取新命令，只替换 `command`，保留原参数。
 
 ## 接入客户端
 

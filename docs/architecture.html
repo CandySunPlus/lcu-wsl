@@ -143,5 +143,5 @@ text { font:600 12px var(--sans); fill:var(--ink); text-anchor:middle }
 <p><strong>构建选择。</strong> 稳定版标签、补丁顺序、提交和检测条件决定构建指纹。缺少构建记录、指纹变化或缓存损坏都会触发重建。<code>--rebuild</code> 强制构建，但仍拒绝降级。</p>
 <p><strong>失败边界。</strong> 新宿主或适配器校验失败时，不切换 WSL 链接，并恢复 Windows 选择文件。已经被商店删除的应用无法恢复。发布后，客户端注册各自独立；若某项迁移报错，修复原因后重跑 <code>update</code>，不必回退其他已成功的客户端。</p>
 <p><strong>目录迁移。</strong> 更新时在刷新锁内检查旧安装和活动会话。将 <code>omp-wsl</code> 和 <code>LCU-OMP-WSL</code> 在各自文件系统内改名，保留独立的 <code>codex-home</code>。新旧目录并存时停止；发布前验证失败则撤销本次移动。</p>
-<p><strong>客户端迁移。</strong> 自动迁移当前 OMP 配置和完整匹配的 agy 注册。其他旧 OMP 配置需分别执行一次 <code>OMP_PROFILE=work ./bin/lcu-wsl update</code>。未注册、已解绑或手工改写的入口不自动接管。请将 shell 的 PATH 和外部 MCP 配置中的旧路径改为 <code>~/.local/share/lcu/wsl/bin</code> 下的新入口。</p>
+<p><strong>命令与客户端入口。</strong> 安装和更新会补齐 <code>~/.local/bin/lcu-wsl</code> 软链接，不覆盖同名文件或链接，不改 Shell 配置。自动迁移当前 OMP 配置和完整匹配的 agy 注册。其他旧 OMP 配置需分别执行一次 <code>OMP_PROFILE=work ./bin/lcu-wsl update</code>。未注册、已解绑或手工改写的入口不自动接管。外部 MCP 配置中的旧路径需改为 <code>~/.local/share/lcu/wsl/bin/lcu-wsl</code>。</p>
 </section></main></body></html>

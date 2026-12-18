@@ -26,7 +26,7 @@ git pull --ff-only && ./bin/lcu-wsl update
 
 **目录迁移。** `update` 在刷新锁内检查旧安装和活动会话。旧目录 `omp-wsl` 和 `LCU-OMP-WSL` 在各自文件系统内改名，Windows 的独立 `codex-home` 随目录保留。若新旧目录并存则停止；发布前验证失败会撤销本次目录移动。迁移不依赖版本变化。
 
-**客户端迁移。** 仅自动迁移当前 OMP 配置和完整匹配的 agy 注册，不重新接入已解绑的客户端。其他旧 OMP 配置需各运行一次 `OMP_PROFILE=work ./bin/lcu-wsl update`。外部客户端保存的绝对路径和 shell 的 PATH 需[按升级说明修改](../README.zh-CN.md#已有安装如何迁移)。此后更新无需重复 `setup`。
+**命令与客户端入口。** `install` 和 `update` 会将 `~/.local/bin/lcu-wsl` 链接到已安装的启动器，保留已有文件和链接，不改 Shell 配置。只自动迁移当前 OMP 配置和完整匹配的 agy 注册，不重新接入已解绑的客户端。其他旧 OMP 配置需各运行一次 `OMP_PROFILE=work ./bin/lcu-wsl update`。外部客户端保存的旧绝对路径需[按升级说明修改](../README.zh-CN.md#已有安装如何迁移)。此后更新无需重复 `setup`。
 
 **失败如何恢复？** 新宿主或适配器校验失败时保留 WSL 旧链接，恢复 Windows 启动器与版本选择，但不能恢复商店已删除的应用。若发布后某个客户端迁移失败，修复原因后重跑 `update`，其他已成功的注册不受影响。
 
