@@ -40,7 +40,7 @@ Restart OMP. Check `omp render-system --tool js --tool js_reset`. The native plu
 lcu-wsl setup --agent agy
 ```
 
-Restart agy. The [upstream relay and hooks](https://github.com/amontlabs/lcu/blob/v0.17.2/docs/ADAPTERS.md#antigravity) run in WSL. Setup registers `lcu` in `~/.gemini/config/mcp_config.json` and `~/.gemini/config/hooks.json`, shared by Antigravity CLI, App and IDE. It refuses conflicting entries. Do not also register the generic server in the same client.
+Restart agy. The [upstream relay and hooks](https://github.com/amontlabs/lcu/blob/v0.18.0/docs/ADAPTERS.md#antigravity) run in WSL. Setup registers `lcu` in `~/.gemini/config/mcp_config.json` and `~/.gemini/config/hooks.json`, shared by Antigravity CLI, App and IDE. It refuses conflicting entries. Do not also register the generic server in the same client.
 
 ### Other MCP clients
 
@@ -48,7 +48,7 @@ Restart agy. The [upstream relay and hooks](https://github.com/amontlabs/lcu/blo
 lcu-wsl setup --agent mcp
 ```
 
-Merge the printed JSON into your client's MCP settings. It runs `lcu-wsl mcp` using an absolute path. No client file is edited. For Chrome, change `args` to `["mcp", "--chrome"]`. The [generic relay](https://github.com/amontlabs/lcu/blob/v0.17.2/docs/ADAPTERS.md#plain-mcp-clients-lcu-mcp) treats the connection as one turn by default. Use a client that passes initialization instructions and supports MCP form elicitation.
+Merge the printed JSON into your client's MCP settings. It runs `lcu-wsl mcp` using an absolute path. No client file is edited. For Chrome, change `args` to `["mcp", "--chrome"]`. The [generic relay](https://github.com/amontlabs/lcu/blob/v0.18.0/docs/ADAPTERS.md#plain-mcp-clients-lcu-mcp) treats the connection as one turn by default. Use a client that passes initialization instructions and supports MCP form elicitation.
 
 **Permissions:** OMP and agy request Chrome mode. Install and authorize the official extension separately. Setup never grants app or site access. Some agy versions cancel approval forms. If a prompt cannot be shown, access may fail even when both tools are listed. Use a client that can show it; do not bypass approvals. Real Windows desktop interaction with these WSL relays is not verified.
 
@@ -81,4 +81,4 @@ To use a reviewed fork fix before an upstream release, edit [the ordered patch l
 
 [The build script](scripts/build-windows.sh) applies the pinned [Windows CLI getter fix](https://github.com/amontlabs/lcu/pull/111), [inlined native-pipe host fix](https://github.com/amontlabs/lcu/pull/116) and [Store installation support](https://github.com/CandySunPlus/lcu-wsl/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda) when absent. Conflicts stop the build before installation.
 
-Run `node --test tests/*.test.mjs` for safety checks. To include isolated integration tests, install OMP and set `LCU_UPSTREAM` to a v0.17.2 LCU checkout with `npm ci --prefix adapters` completed there. `bash scripts/build-windows.sh "$(mktemp -d)"` builds and verifies the Windows ZIP without installation. Only exercise installation, cleanup and desktop checks in a disposable Windows/WSL environment.
+Run `node --test tests/*.test.mjs` for safety checks. To include isolated integration tests, install OMP and set `LCU_UPSTREAM` to a v0.18.0 LCU checkout with `npm ci --prefix adapters` completed there. `bash scripts/build-windows.sh "$(mktemp -d)"` builds and verifies the Windows ZIP without installation. Only exercise installation, cleanup and desktop checks in a disposable Windows/WSL environment.

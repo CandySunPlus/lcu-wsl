@@ -110,7 +110,7 @@ test('update skips a usable stable install, repairs a bad cache, and never downg
 });
 
 test('same-version update detects changed fork pins; status reports the installed plan', t => {
-  const old = patches.map(p => p.repo === 'CandySunPlus/lcu' ? { ...p, commit: 'c'.repeat(40) } : p);
+  const old = patches.map(p => p.purpose === 'Inlined native-pipe host' ? { ...p, repo: 'CandySunPlus/lcu', commit: 'c'.repeat(40) } : p);
   const { active, manage, prefix } = cachedBuild(t, old);
   assert.equal(updateNeeded(active, 'v0.17.0'), true);
   const status = manage('status', prefix);

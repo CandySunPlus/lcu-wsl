@@ -7,8 +7,8 @@
   },
   {
     "purpose": "Inlined native-pipe host",
-    "repo": "CandySunPlus/lcu",
-    "commit": "9b4c335523a140cd0bbbc225637f34ace8df5d86",
+    "repo": "amontlabs/lcu",
+    "commit": "7dfb3822514b49ef7dfff5ce7c1c2b9fe8c9105e",
     "contains": {
       "lcu/windows_host_analyze.cjs": "pipeListeners.push(",
       "lcu/windows_host.mjs": "pipeListeners"

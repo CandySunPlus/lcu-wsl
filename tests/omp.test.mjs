@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { needsMigration, prepare, referenced, setup, status, unlink } from '../scripts/omp.mjs';
 
 const upstream = process.env.LCU_UPSTREAM;
-const release = 'windows-0.17.2-0123456789ab';
+const release = 'windows-0.18.0-0123456789ab';
 
 function fixture(t) {
   const home = mkdtempSync(join(tmpdir(), 'lcu omp '));

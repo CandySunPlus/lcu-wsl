@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { referenced, setup, status, unlink } from '../scripts/agy.mjs';
 
-const release = 'windows-0.17.2-123456789abc';
+const release = 'windows-0.18.0-123456789abc';
 const other = 'windows-0.17.1-111111111111';
 const local = { type: 'command', command: 'personal-tool --hook' };
 const unrelated = { mcpServers: { custom: { command: 'mine' } }, preferences: { enabled: true } };

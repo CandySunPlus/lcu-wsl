@@ -41,7 +41,7 @@ OMP_PROFILE=work lcu-wsl setup --agent omp
 lcu-wsl setup --agent agy
 ```
 
-重启 agy。[上游 Relay 和生命周期钩子](https://github.com/amontlabs/lcu/blob/v0.17.2/docs/ADAPTERS.md#antigravity)在 WSL 运行。命令会在 `~/.gemini/config/mcp_config.json` 和 `~/.gemini/config/hooks.json` 注册 `lcu`，遇到冲突则停止。Antigravity CLI、App 和 IDE 共用这些配置。不要在同一客户端重复注册通用 MCP。
+重启 agy。[上游 Relay 和生命周期钩子](https://github.com/amontlabs/lcu/blob/v0.18.0/docs/ADAPTERS.md#antigravity)在 WSL 运行。命令会在 `~/.gemini/config/mcp_config.json` 和 `~/.gemini/config/hooks.json` 注册 `lcu`，遇到冲突则停止。Antigravity CLI、App 和 IDE 共用这些配置。不要在同一客户端重复注册通用 MCP。
 
 ### 其他 MCP 客户端
 
@@ -49,7 +49,7 @@ lcu-wsl setup --agent agy
 lcu-wsl setup --agent mcp
 ```
 
-将输出的 JSON 合并到客户端 MCP 配置中。它使用绝对路径执行 `lcu-wsl mcp`，不会自动修改客户端文件。需要 Chrome 时，将 `args` 改成 `["mcp", "--chrome"]`。[通用 Relay](https://github.com/amontlabs/lcu/blob/v0.17.2/docs/ADAPTERS.md#plain-mcp-clients-lcu-mcp) 默认将整个连接视为一轮。请选择能传递初始化指令并支持 MCP 表单授权的客户端。
+将输出的 JSON 合并到客户端 MCP 配置中。它使用绝对路径执行 `lcu-wsl mcp`，不会自动修改客户端文件。需要 Chrome 时，将 `args` 改成 `["mcp", "--chrome"]`。[通用 Relay](https://github.com/amontlabs/lcu/blob/v0.18.0/docs/ADAPTERS.md#plain-mcp-clients-lcu-mcp) 默认将整个连接视为一轮。请选择能传递初始化指令并支持 MCP 表单授权的客户端。
 
 **授权限制**：OMP 和 agy 默认启用 Chrome 模式，需另行安装并授权官方扩展。管理器不会批准应用或站点访问。部分 agy 版本会取消授权表单，因此即使工具可见，操作仍可能失败。请换用能正常显示授权请求的客户端，不要绕过授权。尚未验证这两种 WSL Relay 对真实 Windows 桌面的操作。
 
@@ -82,4 +82,4 @@ lcu-wsl prune                  # 先关闭所有 LCU 会话
 
 [构建脚本](scripts/build-windows.sh)按需应用固定的 [Windows CLI 路径获取修复](https://github.com/amontlabs/lcu/pull/111)、[内联 native-pipe 宿主修复](https://github.com/amontlabs/lcu/pull/116)和[商店版安装支持](https://github.com/CandySunPlus/lcu-wsl/commit/41975ddf61403fd0a789ca90e67b32f1674b9dda)。补丁冲突时会在安装前停止。
 
-执行 `node --test tests/*.test.mjs` 运行安全检查。如需包含隔离集成测试，安装 OMP，将 `LCU_UPSTREAM` 设为上游 v0.17.2 源码目录，并在该目录执行 `npm ci --prefix adapters`。`bash scripts/build-windows.sh "$(mktemp -d)"` 仅构建和校验 Windows ZIP，不执行安装。安装、清理和桌面操作只应在可丢弃的 Windows/WSL 环境中验证。
+执行 `node --test tests/*.test.mjs` 运行安全检查。如需包含隔离集成测试，安装 OMP，将 `LCU_UPSTREAM` 设为上游 v0.18.0 源码目录，并在该目录执行 `npm ci --prefix adapters`。`bash scripts/build-windows.sh "$(mktemp -d)"` 仅构建和校验 Windows ZIP，不执行安装。安装、清理和桌面操作只应在可丢弃的 Windows/WSL 环境中验证。

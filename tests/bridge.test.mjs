@@ -25,7 +25,7 @@ function fixture(t) {
     LCU_ANTIGRAVITY_CONTROL_DIR: join(home, 'control'), LCU_FIXTURE_LOG: join(home, 'calls') };
   const run = (...args) => execFileSync(cli, args, { env, encoding: 'utf8', timeout: 6000 });
   const prefix = join(home, 'Windows prefix');
-  const release = '0.17.2-0123456789ab';
+  const release = '0.18.0-0123456789ab';
   const selected = join(prefix, 'releases', release);
   const data = join(home, '.local/share/lcu/wsl');
   const adapter = join(data, `windows-${release}`);
@@ -64,7 +64,7 @@ test('install and update expose a runnable command without replacing user files 
   env.PATH = `${bin}:${env.PATH}`;
   manage('install');
   assert.equal(readlinkSync(link), launcher);
-  assert.match(execFileSync('lcu-wsl', ['status'], { env, encoding: 'utf8' }), /Windows LCU: 0\.17\.2-/);
+  assert.match(execFileSync('lcu-wsl', ['status'], { env, encoding: 'utf8' }), /Windows LCU: 0\.18\.0-/);
   const original = lstatSync(link);
   assert.equal(manage('update'), '');
   assert.equal(lstatSync(link).ctimeMs, original.ctimeMs);
@@ -142,7 +142,7 @@ test('update migrates owned pins once, preserves unlink and rejects an incomplet
   assert.match(load(hooks).lcu.Stop[0].command, /current\/adapters/);
   const times = () => [work, other, mcp, hooks].map(path => statSync(path).mtimeMs);
   const before = times();
-  const next = '0.17.2-aaaaaaaaaaaa';
+  const next = '0.18.0-aaaaaaaaaaaa';
   const target = join(data, `windows-${next}`);
   mkdirSync(target);
   symlinkSync(join(prefix, 'releases', release), join(prefix, 'releases', next));
@@ -181,7 +181,7 @@ test('update relocates a Store installation and re-registers existing stable OMP
   harness.configureOmp(home, command, join(old, 'current/bridge'), { scope: 'user', env });
   harness.configureAntigravity(home, command, process.execPath, join(old, 'current'));
   const zip = join(windows, 'releases', release, 'wsl.zip');
-  const tag = 'v0.17.2';
+  const tag = 'v0.18.0';
   const sha256 = createHash('sha256').update('archive').digest('hex');
   writeFileSync(zip, 'archive');
   writeFileSync(`${zip}.sha256`, sha256);
